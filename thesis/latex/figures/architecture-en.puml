@@ -1,0 +1,33 @@
+@startuml
+!include <C4/C4_Container>
+LAYOUT_TOP_DOWN()
+' equal box width for every element, so the three node types match
+skinparam minClassWidth 230
+title MULTI-NODE GPU CLUSTER SIMULATOR ARCHITECTURE
+
+Person(user, "Researchers (Alibaba Traces)", "Bursty Job Workload Traffic")
+
+System_Boundary(pred, "Prediction & Routing Layer") {
+  System(api, "API Gateway", "Frontend Job Request Load Balancer")
+  System_Ext(oracle, "AI Oracle Engine", "1. Machine Learning Tree-Based Models (Numeric & Categorical): Random Forest, XGBoost, LightGBM\n2. Deep Learning Static Models (Numeric & Categorical): CNN, LSTM, CNN-LSTM\n3. Deep Learning Sequence Models (Numeric & Categorical): CNN, LSTM, CNN-LSTM")
+  System(queue, "Global Wait Queue", "SJF Prioritization Array (Shortest-Job-First)")
+}
+
+System_Boundary(dc, "Heterogeneous Data Center Array (32 and 256 GPUs)") {
+  System(hp, "High-Performance Nodes (HP Farm)", "V100 and MISC accelerators")
+  System(mid, "Mid-Range Nodes (P100/T4 Cloud)", "P100 and T4 accelerators")
+  System(cpu, "CPU-only\nNodes", "No accelerators")
+}
+
+SystemDb(db, "Event Database", "Runtime Simulation Logger & DES Tracker")
+
+Rel(user, api, "Submit Job")
+Rel(api, oracle, "Feature Extraction")
+Rel(oracle, queue, "Execute ML Prediction")
+Rel(queue, hp, "Dispatch Shortest Job")
+Rel(queue, mid, "Dispatch Shortest Job")
+Rel(queue, cpu, "Dispatch Shortest Job")
+Rel(hp, db, "Log Event:\nJOB_COMPLETION")
+Rel(mid, db, "Log Event:\nJOB_COMPLETION")
+Rel(cpu, db, "Log Event:\nJOB_COMPLETION")
+@enduml

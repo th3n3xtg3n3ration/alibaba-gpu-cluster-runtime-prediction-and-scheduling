@@ -1,0 +1,98 @@
+\chapter{Conclusions and Future Work}\label{chp:conclusion}
+
+This chapter summarizes the work, states its contributions and limitations, and outlines directions for future research. The findings are read against the research questions of Chapter~\ref{chp:intro}.
+
+\Needspace*{5\baselineskip}
+\section{Summary of the Work}
+
+This research was designed to find out if ML-based runtime predictions could increase job scheduling effectiveness in the use of large-scale GPU clusters. A major issue with current cluster scheduling is there exists a basic informational gap between the time a user submits their jobs to be processed and when those jobs are actually completed. Thus, a scheduler has no way of approximating SJF, which minimizes mean waiting time among non-preemptive policies on a single server. This informational gap results in increased queueing delay, lower utilization of available hardware resources, and waste of energy.
+
+Therefore, this thesis developed and tested a complete end-to-end pipeline based on the Alibaba PAI GPU cluster traces~\cite{weng2022mlaas}. The pipeline consisted of three primary modules:
+\begin{enumerate}
+    \item Data cleaning and feature generation, including a new sweep-line-based cluster utilization metric.
+    \item Training and comparative analysis of six predictive models across two paradigms.
+    \item An event-driven scheduling simulator to translate differences in prediction accuracy into differences in scheduling outcomes.
+\end{enumerate}
+
+\Needspace*{5\baselineskip}
+\section{Key Findings}
+
+The four major results we obtained with these experiments are as follows:
+
+\textbf{Scheduling Duality (Scheduling vs.\ Prediction):} The tree ensembles produced the smallest point-prediction errors, but the best scheduling policy differed by cluster. In the 32-GPU cluster SJF-XGBoost (Categorical) reduced JCT most among the prediction-based policies, by 56.25\%. In the 256-GPU cluster SJF-LSTM (Categorical) reduced JCT most among them, by 57.25\%. Point accuracy alone therefore does not determine scheduling gain, and ranking quality tracks it more closely. These two leaders come from the main experiments, in which placement enforces CPU capacity only. With the GPU request also enforced, Section~\ref{sec:gpuablation} shows the categorical LSTM leading both clusters, so the leading model depends on the placement rule.
+
+\textbf{The Sequence Trap:} All six sliding-window sequence models scheduled worse than their static counterparts in both clusters. Two numeric sequence models fell below FIFO. SJF-LSTM (Numeric Sequence) reached $-$45.52\% in the 32-GPU cluster and $-$45.41\% in the 256-GPU cluster. In prediction, sequencing lowered the MAE only for the numeric LSTM and the categorical CNN.
+
+\textbf{Feature Informativeness of Sweep-Line Utilization:} Our concurrent job count feature at submission time, determined via sweep-line algorithm, ranks among the top three features in the importance rankings of Random Forest and LightGBM, but not of XGBoost, which favors resource request features. As such this supports our prior decision to include dynamic cluster load information in the input feature space.
+
+\textbf{SJF-Pred improves upon baselines:} With each of the six static categorical models, SJF-Pred outperformed both FIFO and SRF in mean job wait time and in P95 wait time in both clusters of the main experiments. The advantage in mean JCT also holds under the GPU capacity constraint of Section~\ref{sec:gpuablation}, but the P95 advantage does not hold for every model there. This shows the added value of a runtime estimate beyond the resource request alone.
+
+\Needspace*{5\baselineskip}
+\section{Contributions}
+
+These are some of the contributions to the field of cluster resource management made through this thesis:
+
+\begin{enumerate}
+
+    \item \textbf{End-to-end prediction-to-scheduling pipeline using a production trace.} All elements from data collection, feature generation, model training, and scheduling simulation have been integrated into a single reproducible system. By integrating these elements, we can map prediction performance directly to scheduling results. This cannot be accomplished with any single component alone.
+
+    \item \textbf{Sweep-line cluster utilization feature.} A new sweep-line workload-context feature based on the overlapping nominal job windows at the submission time of each job, and on the resources those jobs request, was created. It ranks among the top features for two of the three tree-based models and is frequently omitted from existing GPU cluster prediction research.
+
+    \item \textbf{Cross-paradigm controlled comparative analysis of different models.} Six prediction models were trained and evaluated across two paradigms within the same experimentally controlled environment and dataset. The related work in Chapter~\ref{chp:relatedwork} contains no controlled comparison of both paradigms on one trace. This comparison gives practitioners direct guidance when choosing models for similar problems.
+
+    \item \textbf{Conversion of raw point-prediction accuracy to actual scheduling outcomes.} An empirical analysis related test-set MAE and Spearman rank correlation to the JCT gain of each policy. Across the 18 predictors, rank correlation tracks scheduling gain, with Pearson r of 0.74 and 0.65 in the two clusters, while MAE does not, with r of $-$0.31 and $-$0.23.
+
+    \item \textbf{Reproducible open artifacts.} The preprocessing, model training and simulation code have been documented and released to allow other researchers to modify or reproduce the experiments presented in this thesis.
+
+    \item \textbf{Industrial applicability.} The SJF-Pred framework is intended to replace user-supplied unreliable wall-time estimates for any SJF-capable scheduler. It can therefore be adapted to GPU cluster managers, HPC schedulers and cloud batch queueing systems. Examples are Kubernetes with GPU device plugins, the SLURM backfill algorithm and the YARN Capacity Scheduler, respectively.
+
+\end{enumerate}
+
+\Needspace*{5\baselineskip}
+\section{Limitations}
+\label{sec:limitations}
+
+This research has several limitations:
+
+\textbf{Offline Prediction Setting.} All prediction models in this thesis were developed using historical data, and they are run when the user submits their request. Therefore, these models are not updated as new data is submitted. If we had a live production system with changing workload distributions (concept drift) then we would have needed to retrain our models periodically to keep the predictions accurate.
+
+\textbf{No Preemption.} The simulator did not allow for job preemption: once a job started running, it ran until it was completed. However, many production systems do use preemption for high-priority jobs. Adding such capabilities to the simulator would greatly increase its complexity.
+
+\textbf{Single-Node Job Placement.} The simulator placed every job on one node. Although distributed training jobs can take place across multiple nodes, 79 percent of the jobs in the trace run as a single instance. The simplification therefore affects about one job in five. The results do not extend to multi-node workloads.
+
+\textbf{Placement Constraints.} We evaluate two placement settings: one that checks CPU capacity and one that checks both CPU and GPU capacity. Tables~\ref{tab:schedresults} to~\ref{tab:waitpercentile} report results from the CPU-only setting. Section~\ref{sec:gpuablation} compares both placement settings and reports the results for all 21 policies. GPU requests are truncated to whole numbers, so fractional requests are treated as zero even when GPU capacity is checked. Within each setting, all policies use the same workload and resource constraints, allowing a controlled comparison under those conditions. However, the results do not show the effect of enforcing fractional GPU requests.
+
+\textbf{Limitations from Feature Availability.} The concurrent job count features were computed from the submission times and durations recorded in the trace, using the nominal window of each job rather than its actual execution interval. The simulator assigns its own start times, so these features describe the recorded workload rather than the simulated cluster state. They are also retrospective. The window of a job extends to its submission time plus its recorded duration, so deciding whether a job is still inside its window at a later moment uses a duration that is not known while that job is running. A deployed scheduler can count the jobs it has started and not yet seen finish, which is a different quantity. The chronological split of Chapter~\ref{chp:dataset} prevents training labels from crossing into the test period, but it does not by itself establish that every feature could be computed online. Confirming that would require recomputing the feature from the scheduler's own state and retraining on it, which this thesis does not do.
+
+\Needspace*{5\baselineskip}
+\section{Threats to Validity}
+\label{sec:threats}
+
+\textbf{External Validity.} All experiments were run using a single production trace from the Alibaba PAI cluster. The trace is one of the largest publicly available traces from a GPU cluster workload. Even so, the results may not generalize to other types of clusters, such as CPU-only HPC clusters, because of differences in hardware components, users or workload distribution. The relative ranking of tree-based and DL models found here is specific to the Alibaba trace's heavy-tailed, predominantly ML workload characteristics and may not transfer to workloads with a different runtime distribution.
+
+\textbf{Internal Validity.} No outlier filtering was applied to job runtimes prior to simulation. The heavy-tailed runtime distribution described in Chapter~\ref{chp:dataset}, which includes a small number of extremely long-running jobs, is therefore fully reflected in the reported mean-based statistics. Because the identical workload trace and job ordering were replayed for every scheduling policy, this does not bias the relative comparison between policies, but it does mean that a small number of extreme jobs can have an outsized effect on mean-based aggregates such as mean JCT and mean waiting time. The reported median and tail-percentile statistics are less sensitive to this effect and should be consulted alongside the means when interpreting policy differences.
+
+\textbf{Construct Validity.} The simulator treats actual job execution times as being determinate and knowable at completion time. In practice, job execution times can be affected by several dynamic factors, including network contention and memory constraints. None of these factors are modeled. Furthermore, the lack of job preemption, job migration and multi-node gang scheduling limits the complexity of the resource model compared to what actually occurs in real-world production systems. This is an acceptable tradeoff when simulating scheduler behavior given common practices in the literature, and while limiting the direct applicability of simulated statistics to actual deployment statistics, they still serve as useful estimates.
+
+\textbf{Statistical Conclusion Validity.} Each policy is compared with FIFO through a Wilcoxon signed-rank test. Nevertheless, this thesis did not calculate bootstrap confidence intervals for the mean JCT improvement associated with each policy pair. This would have provided additional insight into the uncertainty surrounding the reported point estimate. Authors wishing to enhance statistical rigor should incorporate confidence interval estimation via bootstrapping into their future research efforts.
+
+\Needspace*{5\baselineskip}
+\section{Future Work}
+
+The findings of this thesis present many avenues for future study:
+
+\textbf{Decision-Focused Learning from Start to Finish.} This thesis has shown that the point accuracy of a runtime predictor is only weakly linked to its scheduling quality. Future research should therefore train a full decision-making system, including both the predictive component and the sorting function, as a single end-to-end trainable architecture. The inclusion of differentiable sorting or reinforcement learning will enable the creation of a complete DFL pipeline from simulation output.
+
+\textbf{Job Scheduling via Learning to Rank.} As the scheduler can rely solely upon knowledge of the relative order of jobs in the queue to perform its task, it would seem reasonable to cast the problem of predicting runtime as an L2R problem in the future. Pairwise or listwise ranking loss functions, such as RankNet or ListMLE, would provide a means to formally maximize the capacity of the scheduler to protect ``mice'' from ``elephants''. Moreover, future evaluations of predictive schedulers should use ranking correlation measures as primary metrics, for example Kendall's $\tau$, Spearman's $\rho$ or normalized discounted cumulative gain (NDCG). This would remove the disconnect between statistical regression metrics and the final sorting goal. It would also provide a theoretically valid basis for predictive scheduling.
+
+\textbf{Per-User Sequential Modeling.} Future studies can address the ``sequence trap'' that is present within globally shared cluster queues by creating user-specific and session-specific sequences. A user's history can be grouped in chronological order and provided as sequential input to an embedding algorithm. Recurrent neural networks such as LSTM can then be used to model user-specific submission patterns. This approach avoids the temporal disruptions caused by the interleaved submissions of other users.
+
+\textbf{Online and Adaptive Prediction.} Developing the pipeline into an online environment in which incremental retraining occurs as each new record becomes available would lead to increased resilience against distribution shifts. Techniques such as online gradient boosting or continual neural network learning may be employed toward achieving this goal.
+
+\textbf{Preemptive Scheduling.} Adding the capability for the simulator to include preemption will allow for the exploration of even more complex scheduling strategies such as shortest remaining processing time (SRPT), which is optimally suited to minimize average waiting time under conditions where preemption is allowed.
+
+\textbf{Support for Distributed Jobs.} The resource model could be extended to jobs that require resources on multiple machines or that are subject to gang-scheduling constraints, that is, all required machines must be available at the same time. This would result in a simulation tool capable of simulating distributed DL training workflows.
+
+\textbf{Prediction with Uncertainty.} Current models predict job runtimes as point estimates. Quantile regression or conformal prediction may be used to obtain probabilistic bounds on predicted job runtimes. A risk-aware scheduler could then use these bounds to make more conservative or more aggressive scheduling decisions, depending on the priority preferences of the user.
+
+\textbf{Cross-Trace Generalization.} Evaluating the predictive and scheduling pipeline on trace data from clusters owned by other organizations, such as Microsoft or Google, would show whether the findings generalize across differing machine architectures and workload mixes.

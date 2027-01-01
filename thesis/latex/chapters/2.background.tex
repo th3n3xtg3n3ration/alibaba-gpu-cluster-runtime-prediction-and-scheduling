@@ -1,0 +1,222 @@
+\chapter{Background}\label{chp:relatedwork}
+
+This chapter outlines the theoretical context from which to evaluate the contributions of this thesis and reviews the literature that is most relevant to the issues it seeks to address. Section~\ref{sec:gpuclusters} discusses how clusters are managed for use with GPUs. Section~\ref{sec:scheduling} surveys job scheduling algorithms and production schedulers as well as the issues associated with estimating runtime. Section~\ref{sec:queuetheory} examines the theoretical foundation of queueing theory upon which the simulator is based. Section~\ref{sec:mlbackground} defines and explains ML and DL approaches employed in this thesis.  The final two sections survey directly related work on workload prediction and ML-assisted scheduling, and position this thesis within that landscape using a structured comparison.
+
+\Needspace*{5\baselineskip}
+\section{GPU Clusters and Cloud Computing}
+\label{sec:gpuclusters}
+
+Cloud computing has now become the predominant method of providing scalable computing resources. Organizations do not purchase or own equipment. Instead, they rent equipment from shared data centers. The rental costs are based on consumption. Because this scalable system permits smaller organizations to utilize the same level of infrastructure as larger companies, it places an extreme amount of stress upon the resource management systems that determine who may use the shared computers.
+
+Within cloud-based data center environments, GPU clusters hold a unique position. While originally designed for graphics rendering, the large number of processing cores in each GPU provides excellent performance when performing floating-point calculations using large matrices. Consequently, these characteristics make them well-suited for the linear algebra used within ML and DL. Due to their capabilities, GPU clusters have been adopted as the basis for most modern AI development and production activities. Training one large DL model commonly takes thousands of GPU hours. The same clusters also serve inference workloads alongside training jobs~\cite{weng2022mlaas}.
+
+From an operational standpoint, GPU resources are both expensive and energy-intensive. Therefore, cluster managers must pursue three goals at once. They must keep throughput high, maximize GPU utilization and minimize the time jobs spend waiting in the queue, while preventing any single user from monopolizing the shared capacity. Frequently, maximizing utilization requires placing multiple jobs on the same hardware. This creates increased interference and raises job wait times.
+
+Multiple empirical analyses of the operation of large-scale production GPU clusters confirm that the actual utilization of these clusters falls short of the maximum theoretical utilization. For example, an analysis of a multi-user GPU cluster operated by Microsoft reported average utilization of approximately 52\%. Scheduling was cited as a major contributor to the disparity between actual and potential utilization~\cite{jeon2019analysis}. A similar set of dynamics exists for Alibaba's PAI cluster. Job arrival patterns follow rough daily rhythms with pronounced rush hours~\cite{weng2022mlaas}.
+
+\Needspace*{5\baselineskip}
+\section{Job Scheduling in Distributed Systems}
+\label{sec:scheduling}
+
+The scheduler is the system component that determines when and on which machine to run each submitted job. In a shared cluster, the scheduler gets an unending flow of job requests from users, each having its own resource demand (CPU, GPU, memory), and must assign these jobs to a limited number of available machines.
+
+\subsection{Classical Scheduling Policies}
+
+The most basic scheduling policy is FIFO. This means jobs are processed in the same order they arrive. FIFO is simple to implement and gives a good sense of fairness among competing jobs. However, FIFO has an inherent problem called ``head-of-line (HoL) blocking''. For example, if one very long-running job gets placed at the front of the processing queue, all other jobs behind it cannot run until that very long-running job completes, regardless of how quickly those other jobs would finish using currently unused processing capacity.
+
+In contrast, SJF orders jobs by their expected processing time, shortest first. It is well known that SJF is the best non-preemptive way to minimize average waiting times in systems where there is only one server or processor~\cite{conway1967theory}. The major issue with SJF is that SJF requires estimating how long each job will take to process prior to beginning processing, but this information is usually not available when a job arrives unless a predictive mechanism exists.
+
+Another class of policies includes resource-aware policies. Examples of resource-aware policies include SRF, in which jobs are ranked based upon the amount of physical resources required to execute the job. By favoring the smallest jobs, SRF helps reduce the fragmentation of resources without needing to know anything about the job's runtime requirements. However, SRF is oblivious to how long each job takes to execute. Therefore, a small job that may take days to execute would always be selected over a larger job that executes within seconds.
+
+\subsection{Mice, Elephants, and Heavy Tails}
+
+A definitive characteristic of production cluster workloads is that their runtime distribution follows a heavy tail. Runtime here means the time each job takes to complete. This phenomenon is well documented in the systems literature and is often called the ``mice and elephants'' problem, a metaphor borrowed from computer networking~\cite{guo2001mice}. Most jobs submitted to a cluster are ``mice''. These are typically short, interactive, or debugging-type jobs which only take seconds or minutes to complete. On the other hand, a small share of jobs submitted to a cluster are ``elephants''. These are large, distributed DL training jobs that can run for days or weeks. Although the mice make up most of the job submissions, they do not use most of the resources on a cluster.
+
+The wide variance of these workloads makes queue management difficult. Under standard FIFO policies, an elephant job can sit atop the queue and monopolize resources for an extended period of time. Hundreds of mouse jobs may need to wait for hours or even days to begin due to this phenomenon, known as HoL blocking. Tiresias~\cite{gu2019tiresias} shows that this blocking can be avoided even when job durations are unknown. It gives priority to the jobs that have received the least service so far, which keeps short jobs from waiting behind long ones and lowers average completion times.
+
+\subsection{Predict-then-Optimize vs. Decision-Focused Learning}
+
+A number of modern computer systems use ML techniques to predict how long jobs are likely to run so they can implement more sophisticated scheduling methods, such as SJF. Traditionally, this has been accomplished using a two-step PtO framework. The first step in the PtO framework uses regression models to find parameters that minimize a statistical error metric such as MAE or RMSE. The model then produces a best estimate of how long each job will run. In the second step, the scheduler orders the queue based solely upon those predicted values.
+
+A key problem with the PtO framework is that there is a major mismatch of goals between the model and the system administrator's objectives. The model's goal is to reduce statistical errors, while the administrator wants to improve scheduling performance metrics such as the average JCT. Research conducted recently in combinatorial optimization has shown that it is possible for one model to have a much smaller prediction error than another model yet still lead to worse decision-making~\cite{mandi2023decision}. For instance, predicting 50 hours for an elephant job that takes 60 hours is a ten-hour error, yet the job is still placed last in the queue and the schedule does not change. Predicting two hours for a mouse job that takes ten minutes is an error of under two hours, far smaller in MAE terms, yet it moves the job behind many other short jobs and raises JCT. Thus, this thesis adopts the evaluation principle of DFL: predictors are compared by the quality of the job ordering they produce in the downstream scheduler, while their training stays within the PtO framework.
+
+\subsection{Multi-Resource Scheduling}
+
+Workloads in real clusters typically consume many resource types. For example, a process could be using all available GPU memory and still have unused CPU cycles. Tetris extends bin-packing to CPU, memory, disk and network together and produces less fragmentation than packing on a single resource~\cite{grandl2014multi}. Dominant Resource Fairness (DRF) introduced the concept of fairness over multiple resource types through the notion of the dominant share, the largest share of any single resource allocated to a tenant, and applies max-min fairness across the dominant shares of all tenants, which generalizes the fairness of a single resource~\cite{ghodsi2011dominant}.
+
+Quincy treats cluster scheduling as a min-cost network flow problem that balances throughput, fairness, and data locality~\cite{isard2009quincy}. TetriSched takes a different route. It formulates placement as a mixed integer linear program that plans ahead over heterogeneous hardware and re-solves the plan at every scheduling cycle~\cite{tumanov2016tetrisched}.
+
+\subsection{Runtime Estimation Challenges}
+
+The scope of operation for production schedulers creates problems which cannot be resolved by single policy choices. Google's Borg system runs hundreds of thousands of jobs across clusters of up to tens of thousands of machines using a combination of priority-based preemption, task packing, and over-commitment~\cite{verma2015large}. A related Google design, Omega, uses a shared state architecture which permits one or more concurrent schedulers to independently determine placement for optimistically placed tasks. This increases scheduling speed at the expense of potential conflict~\cite{schwarzkopf2013omega}. Kubernetes builds upon these concepts to create an open, declarative orchestration platform~\cite{burns2016borg}. Its scheduler places pods onto nodes based on requested resources and scheduling constraints. However, similar to Borg, it is oblivious to the execution time of each workload. GPU resources are available via device plugins. Therefore, the same scheduling limitations also apply directly to managing DL clusters.
+
+Apache Mesos uses a two-level scheduling structure. A centralized resource manager offers resources to a framework-specific scheduler~\cite{hindman2011mesos}. Similar to Apache Hadoop YARN and Kubernetes, Apache Mesos allocates resources to frameworks as per instantaneous request and fairness policies and does not include native runtime prediction capabilities.
+
+Apache Hadoop YARN is a widely used resource manager~\cite{vavilapalli2013yarn}. It grew out of Hadoop, which was originally built for batch MapReduce workloads. Both the Fair Scheduler and the Capacity Scheduler use instantaneous resource requests and queue priorities for allocation without including native mechanisms for runtime prediction. Jobs that run for a long period and those that run for a short period are placed into the same queues, causing large jobs to occupy capacity that numerous small jobs may have utilized sequentially.
+
+SLURM is an open-source resource manager developed for large Linux clusters. It separates cluster management from scheduling policy and places pending jobs in a priority-ordered queue~\cite{yoo2003slurm}. Its backfill scheduler plugin uses user-specified wall-time estimates to fill gaps that exist between reserved large jobs. If there exists a window of opportunity such that a small job can be initiated immediately and complete prior to when a larger reserved job is scheduled to initiate, then that small job will be scheduled into that window. Although theoretically effective, the backfill process is dependent upon the accuracy of the user-provided wall-time estimates. Studies have been conducted of production HPC environments, demonstrating empirically that user wall-time estimates are inaccurate and systematically padded~\cite{tsafrir2007backfill,mualem2001backfilling}. Because jobs that exceed their requested wall-time are killed, users pad their estimates. This introduces a significant bias into the scheduler's ability to generate accurate forward-looking estimates, resulting in lost reservation windows, reduced backfill utilization, and continued underutilization of cluster resources.
+
+The need to rely on user-declared wall-times is widespread among HPC schedulers. This reliance has driven years of research focused on providing system-generated runtime predictions as replacements for user declarations~\cite{tsafrir2007backfill}. This thesis extends this research direction into the GPU cluster environment. There, the PAI trace records no user estimates at all, and the workloads, which include heterogeneous training and inference jobs, vary widely in runtime.
+
+Another consistent theme throughout all of the above-referenced production schedulers is that static policies are reactive. They respond solely to the current condition of the cluster and do not anticipate how workloads will evolve. This limitation of static policies motivates combining predictive elements with existing schedulers, which can provide forward-looking estimates, allowing schedulers to act proactively.
+
+\subsection{Learning-based Scheduling}
+
+Recent work applies ML to build schedules from workload data alone. Decima applied deep reinforcement learning (DRL) to learn scheduling policies for data processing clusters directly from workload data~\cite{mao2019learning}. Its neural network takes cluster states, such as available resources, and generates scheduling decisions. The neural network learns how best to schedule jobs based upon the reward function that is generated from completed job times. Research showed that learned policies may be better than manually developed heuristics when evaluating realistic workloads. However, this study had two major limitations. It required a simulation environment to train the model, and it focused primarily on data processing applications rather than those utilizing GPUs. As such, the results cannot be directly applied to a real-world GPU cluster.
+
+Additionally, researchers have also utilized data-driven ML approaches to apply to scheduling. In these studies, models are developed to estimate specific job attributes or parameters, such as the performance sensitivity of jobs to co-located workloads. Using these estimations, schedulers are able to make informed decisions regarding which jobs should be scheduled together and which should be isolated~\cite{delimitrou2013paragon,delimitrou2014quasar}.
+
+The utilization of ML predictions allows the scheduler to obtain additional information about potential job runtimes, which can help improve the order of the queues. What differentiates the approach described within this thesis from conventional schedulers and DRL-based systems is the emphasis on interpretability and quantitative measures. Unlike DRL-based systems, ML predictions do not replace the scheduler. Instead, they serve as another input to a conventional SJF scheduler. This maintains the well-understood theoretical properties of SJF while allowing the scheduler to benefit from data-driven runtime estimates. Lastly, the end-to-end evaluation pipeline of this thesis provides a direct measure of the improvement in scheduling due to the quality of the prediction.
+
+\Needspace*{5\baselineskip}
+\section{Queueing Theory Foundations}
+\label{sec:queuetheory}
+
+The scheduling simulator in this thesis is grounded in classical queueing theory. This section introduces the key concepts used to reason about system behavior under load.
+
+\subsection{Basic Queueing Model}
+
+To develop analytical intuition, a cluster scheduler may be approximated using the M/G/1 queue model~\cite{kleinrock1975queueing}, but the real input arrival process does not meet the Poisson assumptions made by that model, as discussed in Chapter~\ref{chp:dataset}. Using this idealized model, we assume jobs arrive according to a Poisson process with an arrival rate of $\lambda$ jobs per second, and that each job will be serviced for an average time of $1/\mu$ seconds per job on a single server. The system load, or \textit{traffic intensity}, is defined as:
+
+\begin{equation}
+\rho = \frac{\lambda}{\mu}
+\label{eq:rho}
+\end{equation}
+
+When $\rho < 1$, then the queue is stable. In other words, the server will keep up with the input of jobs on average and the expected wait time will remain bounded. As $\rho \to 1$, the queue will approach saturation and the expected wait time grows without bound according to the Pollaczek-Khinchine mean-value equation~\cite{kleinrock1975queueing}:
+
+\begin{equation}
+\mathbb{E}[W] = \frac{\rho}{\mu(1-\rho)} \cdot \frac{1 + c_s^2}{2}
+\label{eq:pk}
+\end{equation}
+
+where $c_s^2$ represents the squared coefficient of variation of the service time distribution. The Alibaba GPU workloads examined here have a mean runtime of 5{,}223\,s and a standard deviation of 15{,}981\,s. Given this extreme variance, a large squared coefficient of variation $c_s^2 \approx 9.36$ was observed. Therefore, it appears that the blow-up of the queue under load is greater than if a standard exponential model ($c_s^2 = 1$) were used.
+
+As mentioned above, while the M/G/1 model is presented to provide analytical insight into how a cluster behaves, it does not directly represent how a cluster works. The simulation software described in Chapter~\ref{chp:simulation} builds upon the single-server model by using multiple nodes and resources that have varying characteristics. While closed-form expressions like Equation~\ref{eq:pk} do not apply to the multi-server models, qualitative versions of these concepts, including traffic intensity, SJF optimality, and queue blow-ups when $c_s^2 > 1$, can be applied.
+
+\subsection{Little's Law}
+
+A fundamental relationship in queueing theory is Little's Law~\cite{kleinrock1975queueing}:
+
+\begin{equation}
+    L = \lambda W
+    \label{eq:little}
+\end{equation}
+
+where $L$ is the average number of jobs in the system, $\lambda$ is the average arrival rate, and $W$ is the average time a job spends in the system, waiting and executing combined. Little's Law holds for every steady-state queueing system regardless of the arrival and service time distributions. If the scheduler reduces the average time $W$ that a job spends in the system at a constant arrival rate $\lambda$, the average number of jobs in the system $L$ falls as well. This reduces both resource contention and HoL blocking.
+
+\subsection{SJF Optimality and the Role of Prediction}
+
+For the M/G/1 queue with no advance knowledge of future arrivals, SJF minimizes the mean waiting time among non-preemptive policies~\cite{conway1967theory}. In theory, SJF works well because it runs short jobs before long jobs can block them. As a result, SJF maximizes the number of jobs exiting the queue quickly. However, there is a fundamental problem with using SJF: the system needs to know the length of each job's service time \textit{prior} to starting to execute the job.
+
+As noted earlier, user-supplied estimates are unreliable in HPC and absent from the PAI trace. Additionally, in many GPU cluster systems, the distribution of job sizes is also heavy-tailed. Consequently, predicting a specific job size or runtime from its characteristics is difficult. Thus, it is most appropriate to understand ML-based runtime predictions as oracle approximations. A trained ML model acts as a proxy for the true service time of a job. This allows the scheduler to make an approximation of SJF with some degree of accuracy. Ultimately, this reasoning motivates the experimental design of this thesis. The design evaluates the performance of SJF-Pred policies against the SJF-Oracle policy, which uses actual runtimes.
+
+\subsection{Load Factor and the Flash Crowd Scenario}
+
+In this thesis, the test workload is replayed using a \textit{load factor} of $\alpha = 0.1$. That is, job submission timestamps are compressed by a factor of ten compared to the original trace. This does not change the order of events, but increases the effective arrival rate $\lambda$ by $10\times$. The test set of 16{,}437 jobs spans roughly 1.6 days, so after compression the effective arrival rate is $\lambda \approx 1.2$ jobs per second. Because the average service time is so long, this pushes the system into a prolonged burst regime, known as a ``flash crowd'', in which the traffic intensity $\rho$ reaches or exceeds 1.0 and the system is saturated. Under such circumstances, the queue bottleneck is large enough that the ordinal ranking choices made by each ML model have a measurable impact on JCT, meaning scheduling policies can be meaningfully differentiated from one another only while the queue is under sustained pressure.
+
+
+\Needspace*{5\baselineskip}
+\section{Machine Learning and Deep Learning Background}
+\label{sec:mlbackground}
+
+\subsection{Tree-based Ensemble Methods}
+
+Tree-based ensemble methods are among the most effective supervised learning techniques for tabular data. They train a group of decision trees and combine their predictions in order to reduce variance and improve generalization.
+
+\textbf{Random Forest}~\cite{breiman2001random} trains each tree on a bootstrap sample (bagging) and selects a random subset of features at each split. The prediction from each tree is then averaged. Feature importance is estimated either by MDI across splits or by the loss of accuracy when a feature is permuted.
+
+\textbf{XGBoost}~\cite{chen2016xgboost} introduced an efficient implementation of gradient boosting. It adds trees sequentially to correct the residual errors of the ensemble. Its regularized objective and efficient algorithm for finding the best split made gradient boosting practical at a large scale, making it a standard baseline for applied research.
+
+\textbf{LightGBM}~\cite{ke2017lightgbm} further improved the efficiency of gradient boosting through two new techniques. Gradient-based One-Side Sampling (GOSS) allows LightGBM to focus computation on those training examples with the largest gradients. Exclusive Feature Bundling (EFB) takes advantage of the sparsity of feature matrices to reduce the number of effective features. These techniques allow LightGBM to train substantially faster than XGBoost on very large datasets while achieving comparable accuracy.
+
+\subsection{Deep Learning for Sequence Prediction}
+
+DL models learn hierarchical representations for sequential data using stacked layers of non-linear transformations. Recurrent architectures are particularly well-suited for sequential data because they maintain a hidden state that accumulates information from previous inputs.
+
+\textbf{LSTM} networks~\cite{hochreiter1997long} were developed specifically to address the vanishing gradient problem associated with simple recurrent networks. LSTMs achieve this using a set of gating mechanisms: an input gate allows new information to be added into the cell state, while an output gate determines how much of the cell's current contents is used when generating the next value in the sequence. A forget gate, added to the architecture later~\cite{gers2000learning}, allows some or all of the current cell contents to be discarded, allowing the network to effectively ``forget'' previous values and thereby capture long-term relationships between elements in the sequence.
+
+\textbf{1D-CNNs} apply learnable filters that scan along one dimension of their input, namely the time dimension, to detect recurring local patterns at arbitrary positions. In many time-series applications, these locally recurring patterns provide useful contextual information.
+
+\textbf{CNN-LSTM hybrids} were developed to take advantage of both the ability of 1D-CNNs to detect local patterns at arbitrary locations and the ability of LSTM networks to capture long-term dependencies over sequences. These hybrid architectures typically work by extracting local features from fixed-length windows of the input sequence using convolutional layers, and then passing these resulting feature maps through LSTM layers. These LSTM layers then model the temporal dependencies present in the feature map streams. Ultimately, a CNN-LSTM hybrid architecture is able to capture both short-range local patterns and long-range global trends in sequential data.
+
+\subsection{Tabular Data and the Limits of Deep Learning}
+
+Recent empirical research indicates that whether DL will be superior to tree-based methods depends heavily on the characteristics of the data used. In cases like image and text data, DL is better due to its ability to learn hierarchical representations based upon raw, high-dimensional input. In tabular data, each attribute, or feature, has an inherent semantic meaning. For such data, numerous studies indicate that tree-based methods perform as well as or better than DL architectures on various tasks~\cite{shwartzziv2022tabular,grinsztajn2022tree}. Tree-based models can use tabular attributes at a level of abstraction to make predictions. DL models, however, must first determine this hierarchy from raw input. Therefore, the need for DL models to find this structure may cause them to overfit on the smaller, less homogeneous datasets common when collecting cluster trace information.
+
+As a result of these findings, the choice of models for runtime prediction in this thesis should depend heavily upon the nature of the data collected from the Alibaba PAI cluster trace. Each job recorded within the trace is described using a few hand-crafted features whose meanings are clearly defined. For this reason, tree-based models should be considered a natural fit for predicting runtime for jobs in the trace. The results presented in Chapter~\ref{chp:results} show that tree-based models predict runtime more accurately than the DL architectures on the same dataset, although the scheduling results in the same chapter show that this does not settle which model schedules best.
+
+\Needspace*{5\baselineskip}
+\section{Related Work}
+
+\subsection{Cluster Workload Prediction}
+
+Predicting behavior at a job level has been analyzed in both cloud and HPC environments. The Resource Central system from Microsoft was able to demonstrate how ML models trained on Azure VM telemetry could be used to estimate the resources that VMs would need in order to place them onto the hardware proactively, thus improving the utilization of hardware~\cite{cortez2017resource}. In many ways, Resource Central is a close predecessor. It uses ML techniques to analyze data from production clusters to better schedule jobs. However, Resource Central focused on managing VMs and did not focus on GPU-specific workloads or systematically compare different model families.
+
+Memory allocation, rather than CPU, was found to be the binding constraint in Alibaba's data center traces, and batch jobs received lower priority than latency-critical services~\cite{guo2019limits}. Another research effort studying a Microsoft GPU cluster detailed the statistical properties of DL training workloads~\cite{jeon2019analysis} and reported a heavy-tailed runtime distribution, with about 0.5\% of jobs running for more than a week.
+
+Weng et al. introduced and analyzed the Alibaba PAI trace used throughout this thesis and proposed several scheduling improvements based on the observed workload properties~\cite{weng2022mlaas}. While their work provided an excellent basis for further research, their prediction study used a single regression tree and varied only its input features, so it did not compare multiple ML and DL model families within a controlled scheduling simulator.
+
+\subsection{Recent GPU Cluster Schedulers}
+
+Research into the particularities of DL workloads on GPU clusters has grown rapidly in recent years. Several systems have added new features to better accommodate DL training dynamics. For example, Gandiva~\cite{xiao2018gandiva} and Optimus~\cite{peng2018optimus} introduced introspective scheduling and dynamic resource scaling, respectively, to improve performance. Similarly, Themis~\cite{mahajan2020themis} introduced finish-time fairness for sharing GPUs among ML training jobs and showed that DRF is a poor fit for such jobs. More recently, AntMan~\cite{xiao2020antman} has shown that applying fine-grained dynamic scaling for co-locating jobs on shared GPUs improves overall JCT when compared to statically allocating the same number of jobs. Similarly, Gavel~\cite{narayanan2020heterogeneity} has shown that heterogeneous GPU architectures allow for higher sustainable load and lower completion times through heterogeneity-aware policies. Lastly, Pollux~\cite{qiao2021pollux} extends this paradigm of adaptive job scheduling by considering both the system-wide availability of resources and statistical measures of training goodput.
+
+These systems demonstrate the current state of the art in adapting the queue management process to provide efficient throughput. However, most of these systems do not account for the reliability concerns associated with predicting accurate runtimes. As such, this thesis examines the upstream challenges associated with providing reliable runtime estimates. It also examines whether the point accuracy or the ranking quality of runtime estimates better explains the resulting queue behavior.
+
+\subsection{ML-assisted and Learned Scheduling}
+
+Some systems use ML predictions inside production scheduling loops. The premise is that even imperfect predictions can improve resource management decisions. Resource Central, for example, feeds its predictions into the Azure VM scheduler so that servers can be oversubscribed without exhausting them. Its predictors reach 79 to 90 percent accuracy across the quantities it forecasts~\cite{cortez2017resource}.
+
+Additionally, learned scheduling methods such as Decima~\cite{mao2019learning} utilize a fundamentally different method. Rather than producing predictions on the runtime of jobs and then providing those predictions to a traditional scheduler, Decima trains the scheduling policy directly using DRL. Although powerful, this process necessitates a realistic simulator for the training, provides little ability to inspect or audit the produced policy, and is generally focused on a single type of workload. Decima was developed specifically for directed acyclic graph job structures, not the heterogeneous batch workloads found in GPU clusters.
+
+This thesis takes a middle ground. This thesis utilizes ML predictions as inputs to a traditional scheduler (SJF-Pred), thereby retaining the ability to understand and audit the decision-making process behind the scheduling decisions, while taking advantage of data-driven runtime estimates. The end-to-end pipeline from prediction to simulation established by this thesis allows for the direct quantification of how much prediction accuracy is worth relative to improvements in scheduling results.
+
+\subsection{Learning to Rank for Scheduling}
+
+A new trend in the literature has been developing toward viewing scheduling based on SJF as primarily a ranking issue as opposed to strictly a regression issue. Recent research on Learning to Rank (L2R) for scheduling~\cite{fu2024efficient} asserts that there is no need to have an absolute measure of the time required to complete each task. Only a knowledge of which tasks should be ranked higher than other tasks is needed. For example, for the scheduler, determining the relative ordering of mice and elephants would be sufficient. Therefore, many DL architectures, especially those utilizing categorical embeddings, may perform well as rankers. Their strength lies in determining the relative differences among objects such as users or job types, rather than in predicting the actual execution time. It also explains why a model with a larger point error can still order a scheduling queue well, as illustrated in Chapter~\ref{chp:results}.
+
+\Needspace*{5\baselineskip}
+\section{Comparison and Positioning}
+
+Table~\ref{tab:related} summarizes the closest works on five aspects: approach, dataset, integration with a scheduler, comparison of ML against algorithmic policies, and runtime prediction.
+
+\begin{table}[tbp]
+\centering
+\caption[Comparison of related work]{Comparison of related work with this thesis.}
+\label{tab:related}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllccc}
+\hline\noalign{\vskip 3pt}
+\textbf{Work} & \textbf{Approach} & \textbf{Dataset} & \shortstack{\textbf{Scheduler}\\[2pt]\textbf{Integration}} & \shortstack{\textbf{ML-Algorithmic}\\[2pt]\textbf{Comparison}} & \shortstack{\textbf{Runtime}\\[2pt]\textbf{Prediction}} \\[4pt] 
+\hline
+Verma et al.~\cite{verma2015large} & Algorithmic & Google Borg & \checkmark & -- & -- \\ 
+Isard et al.~\cite{isard2009quincy} & Algorithmic & Microsoft cluster & \checkmark & -- & -- \\ 
+Grandl et al.~\cite{grandl2014multi} & Algorithmic & Bing and Facebook traces, 250-node cluster & \checkmark & -- & -- \\ 
+Tumanov et al.~\cite{tumanov2016tetrisched} & Algorithmic & Mixed traces, testbed & \checkmark & -- & -- \\ 
+Vavilapalli et al.~\cite{vavilapalli2013yarn} & Algorithmic & Hadoop cluster & \checkmark & -- & -- \\ 
+Yoo et al.~\cite{yoo2003slurm} & Algorithmic & HPC & \checkmark & -- & -- \\ 
+Tsafrir et al.~\cite{tsafrir2007backfill} & Statistical & HPC & \checkmark & -- & \checkmark \\ 
+Gu et al.~\cite{gu2019tiresias} & Algorithmic & Microsoft GPU cluster & \checkmark & -- & -- \\ 
+Mao et al.~\cite{mao2019learning} & DRL & Alibaba trace, simulator & \checkmark & \checkmark & -- \\ 
+Cortez et al.~\cite{cortez2017resource} & ML & Azure & \checkmark & \checkmark & \checkmark \\ 
+Jeon et al.~\cite{jeon2019analysis} & Analysis & Microsoft GPU cluster & -- & -- & -- \\ 
+Guo et al.~\cite{guo2019limits} & Analysis & Alibaba data center trace & -- & -- & -- \\ 
+Xiao et al.~\cite{xiao2018gandiva} & Algorithmic & Microsoft cluster & \checkmark & -- & -- \\ 
+Peng et al.~\cite{peng2018optimus} & Algorithmic & Testbed, synthetic & \checkmark & \checkmark & \checkmark \\ 
+Xiao et al.~\cite{xiao2020antman} & Algorithmic & Alibaba cluster & \checkmark & -- & -- \\ 
+Mahajan et al.~\cite{mahajan2020themis} & Algorithmic & Microsoft trace & \checkmark & -- & -- \\ 
+Narayanan et al.~\cite{narayanan2020heterogeneity} & Algorithmic & Synthetic & \checkmark & -- & -- \\ 
+Qiao et al.~\cite{qiao2021pollux} & Adaptive & Synthetic & \checkmark & -- & -- \\ 
+Weng et al.~\cite{weng2022mlaas} & Analysis + Heuristic & Alibaba PAI & \checkmark & \checkmark & \checkmark \\ 
+\hline
+\textbf{This thesis} & \textbf{ML + Simulation} & \textbf{Alibaba PAI} & \checkmark & \checkmark & \checkmark \\ 
+\hline
+\end{tabular}%
+}
+\end{table}
+
+Two gaps are targeted in this thesis. Firstly, we are not aware of a controlled comparison of ML and DL families for runtime prediction on the same GPU cluster trace. Secondly, prior work links prediction quality to scheduling outcome only within a single predictor family~\cite{weng2022mlaas} or through synthetically varied prediction quality~\cite{cortez2017resource,peng2018optimus}. We are not aware of a study that trains several ML and DL model families on the same trace and relates the measured accuracy of each family to the scheduling outcome it produces in controlled simulation.
+
+By developing a full pipeline from raw data to scheduling evaluation, comparing six prediction models across two paradigm types, and translating differences in predictions to actual scheduling outcome changes using an event-driven simulation, this thesis fills both identified gaps.
+
+Lastly, Table~\ref{tab:related} lists the closest published systems and trace studies. It does not cover the wider simulation-only literature. Whether the findings of this thesis apply to other workloads remains an open question, which is discussed in Chapter~\ref{chp:conclusion}.

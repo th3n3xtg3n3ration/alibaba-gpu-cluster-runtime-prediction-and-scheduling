@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this code or its results, please cite the thesis below."
+type: software
+title: "Runtime Prediction and Scheduling in Large-Scale GPU Clusters"
+abstract: "Code, trained models and results of an MSc thesis on GPU job runtime prediction and prediction-based scheduling, using the Alibaba PAI trace."
+authors:
+  - family-names: "Çelebi"
+    given-names: "Hasan Uğur"
+    affiliation: "Yeditepe University"
+license: MIT
+repository-code: "https://github.com/th3n3xtg3n3ration/alibaba-gpu-cluster-runtime-prediction-and-scheduling"
+keywords:
+  - GPU cluster scheduling
+  - runtime prediction
+  - machine learning
+  - discrete-event simulation
+preferred-citation:
+  type: thesis
+  thesis-type: "MSc thesis"
+  title: "Multi-Paradigm Runtime Prediction and Heterogeneous Scheduling Optimization in Large-Scale GPU Clusters"
+  authors:
+    - family-names: "Çelebi"
+      given-names: "Hasan Uğur"
+      affiliation: "Yeditepe University"
+  institution:
+    name: "Yeditepe University"
+    city: "Istanbul"
+    country: TR
+  year: 2026

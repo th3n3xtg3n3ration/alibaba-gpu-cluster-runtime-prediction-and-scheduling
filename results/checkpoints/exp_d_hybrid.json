@@ -1,0 +1,25 @@
+{
+  "metrics": {
+    "mae": 6618.090744778347,
+    "rmse": 14702.46279098259,
+    "r2": 0.10770162586478971,
+    "mape": 22.30475019712857,
+    "mdae": 3607.06396484375,
+    "train_time": 15.83623719215393
+  },
+  "best_params": {
+    "num_filters": 128,
+    "kernel_size": 1,
+    "lstm_hidden_size": 128,
+    "lstm_num_layers": 2,
+    "learning_rate": 0.0012,
+    "batch_size": 612
+  },
+  "feature_mode": "categorical_embedding",
+  "train_size": 65747,
+  "test_size": 16437,
+  "experiment": "exp_d",
+  "model": "hybrid",
+  "timestamp": "2026-09-13T11:57:27.262805+00:00",
+  "status": "complete"
+}

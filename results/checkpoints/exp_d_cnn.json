@@ -1,0 +1,23 @@
+{
+  "metrics": {
+    "mae": 6958.559786276972,
+    "rmse": 15017.950868449781,
+    "r2": 0.06899656764082218,
+    "mape": 24.610472195340307,
+    "mdae": 3757.626953125,
+    "train_time": 29.096696853637695
+  },
+  "best_params": {
+    "num_filters": 246,
+    "kernel_size": 1,
+    "learning_rate": 0.004,
+    "batch_size": 824
+  },
+  "feature_mode": "categorical_embedding",
+  "train_size": 65747,
+  "test_size": 16437,
+  "experiment": "exp_d",
+  "model": "cnn",
+  "timestamp": "2026-09-13T11:57:27.243449+00:00",
+  "status": "complete"
+}

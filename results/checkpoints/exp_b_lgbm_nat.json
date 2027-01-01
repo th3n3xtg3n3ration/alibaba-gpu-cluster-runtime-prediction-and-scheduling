@@ -1,0 +1,31 @@
+{
+  "metrics": {
+    "mae": 6352.278413074313,
+    "rmse": 13958.266696710101,
+    "r2": 0.1957465959482787,
+    "mape": 21.218389151196597,
+    "mdae": 3004.7820783165944,
+    "train_time": 7.495967864990234
+  },
+  "best_params": {
+    "colsample_bytree": 0.7,
+    "learning_rate": 0.03,
+    "max_bin": 255,
+    "max_depth": 10,
+    "min_child_samples": 50,
+    "min_split_gain": 0.0,
+    "n_estimators": 1700,
+    "num_leaves": 73,
+    "reg_alpha": 0.0,
+    "reg_lambda": 0.0,
+    "subsample": 0.7,
+    "subsample_freq": 1
+  },
+  "feature_mode": "with_categorical_native",
+  "train_size": 65747,
+  "test_size": 16437,
+  "experiment": "exp_b",
+  "model": "lgbm_nat",
+  "timestamp": "2026-09-13T11:57:25.928528+00:00",
+  "status": "complete"
+}

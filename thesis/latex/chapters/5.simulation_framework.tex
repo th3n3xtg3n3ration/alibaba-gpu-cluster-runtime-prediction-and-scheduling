@@ -1,0 +1,240 @@
+\chapter{Simulation Framework}\label{chp:simulation}
+
+The potential for accurate runtime estimates to be used effectively in improving the quality of schedules will depend on how well those estimates can be translated into better scheduling decisions. A multi-node, event-driven scheduling simulator was therefore developed. This chapter provides an overview of the structure of the simulator, including its architecture (Section~\ref{sec:simarchitecture}), the node and resource model (Section~\ref{sec:nodemodel}), the four scheduling policies that were assessed during the evaluation (Section~\ref{sec:policies}), and finally the method of integrating ML runtime predictions with the scheduler (Section~\ref{sec:predintegration}).
+
+\Needspace*{5\baselineskip}
+\section{Simulator Architecture}
+\label{sec:simarchitecture}
+
+The simulator is run using DES~\cite{law2015simulation}: at each point in the simulation, time moves to the next event, not uniformly increasing in small steps. DES is common for simulating clusters due to the sparseness and variability in job submissions and terminations. Uniformly advancing through time would require simulating long periods with little or no activity, while the opportunity exists to capture many fine details that occur during high-activity times.
+
+The simulation proceeds as follows. Upon initialization, the simulator loads into memory an ordered list of all jobs from the test dataset by their submission time. Each job is represented as a single entry within this list. The entry holds the submission time, the actual runtime, which determines when the job completes, and the requested GPU and CPU resources. The trace records no per-job memory request, so the simulator's memory dimension stays disabled throughout, as described in Section~\ref{sec:nodemodel} below. In addition to these values, each entry also contains the runtime estimate produced by the ML model being tested.
+
+The event queue contains two types of events:
+
+\begin{itemize}
+    \item \textbf{Job arrival event}: Initiated by each job submission time. Upon processing, the job is added to the scheduling queue. 
+    \item \textbf{Job finish event}: Initiated by each running job at its completion time, which is the start time plus the true runtime. Upon processing, the allocated resources for this job are released back to the node.
+\end{itemize}
+
+At each job arrival and finish event, the scheduler is invoked in order to examine both the current state of the queue and available resources on all nodes. If there are enough resources available on a node to support additional jobs, the scheduler will assign those queued jobs to that node.
+
+The simulation clock advances as follows: at each iteration, the simulator pops the event with the smallest timestamp $t$ from the priority queue and sets the clock to $t$, the minimum of the next arrival and the next completion. Events that share a timestamp are processed one at a time in the order the heap returns them, and the scheduler is invoked after each one. Arrivals with the same timestamp therefore all enter the queue before the clock advances, but the scheduler sees each of them as it is admitted rather than as one batch. Algorithm~\ref{alg:des} illustrates the simplified simulation loop. The actual implementation uses the \texttt{select\_job()} method of each policy class to select the single highest-priority job at each scheduling invocation, rather than sorting the whole queue. The scheduler is also reinvoked immediately after each successful allocation of a job.
+
+Figure~\ref{fig:pipeline_workflow} summarizes this end-to-end workflow, from raw trace ingestion to the scheduling metrics produced by the simulator.
+
+\begin{figure}[tbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.2cm,
+    box/.style={draw, rectangle, rounded corners, minimum width=5cm, minimum height=1.2cm, align=center, fill=blue!5},
+    arrow/.style={-Latex, thick}
+]
+% Nodes
+\node[box] (data) {Alibaba Trace\\(Job History)};
+\node[box, below=of data] (prep) {Data Cleaning \&\\Feature Engineering};
+\node[box, below=of prep] (train) {Model Training\\(ML / DL)};
+\node[box, below=of train] (pred) {Runtime\\Predictions};
+\node[box, below=of pred] (sim) {DES Simulator\\(32 / 256 GPU)};
+\node[box, below=of sim] (metrics) {Scheduling Metrics\\(JCT, Wait Time)};
+
+% Arrows
+\draw[arrow] (data) -- (prep);
+\draw[arrow] (prep) -- (train);
+\draw[arrow] (train) -- (pred);
+\draw[arrow] (pred) -- (sim);
+\draw[arrow] (sim) -- (metrics);
+\end{tikzpicture}
+\caption[End-to-end simulation pipeline]{End-to-end workflow from data preprocessing through model training to discrete event simulation.}
+\label{fig:pipeline_workflow}
+\end{figure}
+
+\begin{algorithm}[htbp]
+\caption{Discrete event simulation main loop.}
+\label{alg:des}
+\begin{algorithmic}[1]
+\Require Job list $\mathcal{J}$ sorted by submission time; cluster nodes $\mathcal{N}$; scheduling policy $\pi$
+\Ensure Per-job wait times $\{w_j\}_{j \in \mathcal{J}}$
+\State $\mathcal{Q} \leftarrow \emptyset$ \Comment{Scheduling queue (pending jobs)}
+\State $\mathcal{E} \leftarrow \{(\textsc{arrival}, t_j^{\text{sub}}, j) \mid j \in \mathcal{J}\}$ \Comment{Priority queue of events}
+\While{$\mathcal{E} \neq \emptyset$}
+    \State $(e_{\text{type}}, t, j) \leftarrow \text{pop\_min}(\mathcal{E})$ \Comment{Advance clock to next event}
+    \If{$e_{\text{type}} = \textsc{arrival}$}
+        \State Append $j$ to $\mathcal{Q}$
+    \ElsIf{$e_{\text{type}} = \textsc{finish}$}
+        \State Release $j$'s resources back to its assigned node in $\mathcal{N}$
+    \EndIf
+    \State \Call{Schedule}{$\mathcal{Q}$, $\mathcal{N}$, $\pi$, $t$} \Comment{Attempt to dispatch queued jobs}
+\EndWhile
+\Procedure{Schedule}{$\mathcal{Q}$, $\mathcal{N}$, $\pi$, $t$}
+    \While{$\mathcal{Q} \neq \emptyset$}
+        \State $j \leftarrow$ the first job of $\mathcal{Q}$ under policy $\pi$ (earliest arrival, smallest GPU demand, or shortest true or predicted runtime)
+        \For{each node $n \in \mathcal{N}$}
+            \If{$n.\text{cpu\_avail} \geq j.\text{cpu\_req}$}
+                \State Allocate $j$ to $n$; update $n$'s available resources
+                \State $j.\text{start\_time} \leftarrow t$; $\;w_j \leftarrow t - t_j^{\text{sub}}$
+                \State Add $(\textsc{finish},\; t + r_j^{\text{true}},\; j)$ to $\mathcal{E}$
+                \State Remove $j$ from $\mathcal{Q}$; \textbf{break}
+            \EndIf
+        \EndFor
+        \If{$j$ not allocated} \textbf{break} \Comment{HoL blocking under every policy}
+        \EndIf
+    \EndWhile
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\Needspace*{5\baselineskip}
+\FloatBarrier
+\section{Node and Resource Model}
+\label{sec:nodemodel}
+
+The simulator simulates a heterogeneous cluster made of multiple compute nodes. Each node has total capacity defined in terms of two resources: the number of GPUs and the number of CPUs. In addition to these two resources, the implementation also supports a third dimension, memory capacity. This dimension is disabled, that is, set to 0, in the present experiments, since there is no information on per-job memory requests in the Alibaba PAI traces. The node configurations have been obtained from the hardware profiles described in the Alibaba PAI cluster description~\cite{weng2022mlaas}, which details a heterogeneous cluster of machines of various types and with various GPU models.
+
+The environments used for simulations are built using three node types derived from the Alibaba PAI hardware specifications~\cite{weng2022mlaas}. High-performance nodes have 8 GPUs and mid-range nodes have 2 GPUs. CPU-only nodes have no GPU.
+
+\Needspace*{10\baselineskip}
+The cluster provisioning function can support multiple configurations up to the level of the full Alibaba cluster scale. For this evaluation, we deliberately use two very different cluster sizes to study queueing behavior under two levels of contention:
+
+\begin{itemize}
+    \item \textbf{Small Cluster (32-GPU)}: A strongly limited environment (Table~\ref{tab:nodeprofiles}) where extreme resource scarcity creates severe queue bottlenecks.
+    \item \textbf{Large Cluster (256-GPU)}: A large environment (Table~\ref{tab:nodeprofiles}), where many hundreds of jobs wait simultaneously in queues, thus generating deep queues.
+\end{itemize}
+
+\begin{table}[tbp]
+\centering
+\caption[Node profiles of the two simulated clusters]{Node profiles of the Small Cluster (32-GPU) and the Large Cluster (256-GPU) simulations.}
+\label{tab:nodeprofiles}
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Node Type} & \textbf{Count} & \textbf{GPUs/node} & \textbf{CPUs/node} & \textbf{Total GPUs} \\ 
+\hline
+\multicolumn{5}{c}{\textbf{Small Cluster (32-GPU)}} \\
+\hline
+High-Performance & 2  & 8  & 96 & 16 \\ 
+Mid-Range        & 8  & 2  & 64 & 16 \\ 
+CPU-only         & 3  & 0  & 64 & 0 \\ 
+\textbf{Total}   & \textbf{13} & --- & --- & \textbf{32} \\
+\hline
+\multicolumn{5}{c}{\textbf{Large Cluster (256-GPU)}} \\
+\hline
+High-Performance & 16 & 8  & 96 & 128 \\ 
+Mid-Range        & 64 & 2  & 64 & 128 \\ 
+CPU-only         & 24 & 0  & 64 & 0 \\ 
+\textbf{Total}   & \textbf{104} & --- & --- & \textbf{256} \\ 
+\hline
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:arch} gives a schematic view of the simulation environment. Both clusters share this architecture and differ only in the node counts listed in Table~\ref{tab:nodeprofiles}. To model what we call a ``flash crowd'' or a heavy burst of work, we compress the arrival time of our test workload to simulate this extreme event. We make this decision based on a basic property of queueing theory: to distinguish among scheduling policies there must exist some level of queue bottleneck. When we have sparse job arrivals, most jobs will be dispatched immediately and therefore it is impossible to see a difference between advanced policies and blind FIFO. By injecting a ten times accelerated burst of load, we ensure that the system remains in a sustained bottleneck state. As a result, the ordering decisions that each ML algorithm makes for every single job based on its characteristics have a material effect.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[height=0.82\textheight,keepaspectratio]{figures/architecture-en.png}
+\caption[Simulation environment architecture]{Architecture of the simulation environment, shared by the Small Cluster (32-GPU) and the Large Cluster (256-GPU). The two configurations differ only in the node counts listed in Table~\ref{tab:nodeprofiles}.}
+\label{fig:arch}
+\end{figure}
+
+For each node, the simulator tracks the unallocated CPU and GPU capacity. In the experiments reported here, placement is decided on CPU availability only. The GPU request of a job is recorded with the job and used by the SRF policy for ordering, but the simulation input does not pass it to the placement check, so it is not enforced against the free GPUs of a node. No job is split across multiple nodes, so a job is always assigned as a whole to one node.
+
+Once a job is scheduled, it consumes some amount of the available resources on the chosen node. The job finishes at time $s + r$, where $s$ is the time at which the job started and $r$ is the actual runtime of the job. At that point, the job returns its consumed resources back to the node. As soon as this happens, the scheduler is immediately called to see if any of the queued jobs can now be scheduled.
+
+\Needspace*{5\baselineskip}
+\section{Scheduling Policies}
+\label{sec:policies}
+
+Four scheduling policies were developed for evaluation within the simulator. The characteristics of these policies, namely their classification, required input, and expected behavior, are summarized in Table~\ref{tab:policies}. The policies are categorized by whether they need runtime predictions and whether they use resource size information.
+
+\begin{table}[H]
+\centering
+\caption[Taxonomy of scheduling policies]{Taxonomy of scheduling policies.}
+\label{tab:policies}
+\begin{tabular}{llll}
+\hline
+\textbf{Policy} & \textbf{Category} & \textbf{Runtime Prediction} & \textbf{Resource Info} \\
+\hline
+FIFO          & Baseline (blind)   & No  & No \\ 
+SRF           & Resource-aware heuristic & No  & Yes \\ 
+SJF-Oracle    & Perfect-runtime reference & Yes (true values) & No \\ 
+SJF-Pred & Prediction-based        & Yes (predicted)   & No \\ 
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{First-In-First-Out (FIFO)}
+
+Jobs are submitted into one queue under FIFO and are sorted by submit time. When a node becomes available, the scheduler will attempt to schedule the first job in the queue. If this job does not fit on any node, the scheduler stops and tries again after the next event, instead of skipping to later jobs. This HoL rule is shared by all policies in the simulator, so the policies differ only in which job stands at the head of the queue. Under FIFO the head is the oldest job, so smaller jobs that arrived later may wait behind it.
+
+The primary reason for using FIFO is that it is very simple and requires no knowledge about the length of time each job is going to take to execute or how much resource each job will consume.
+
+\subsection{Smallest Resource First (SRF)}
+
+Under SRF, the queue is ordered by how many GPUs each job demands. Jobs that demand less will be put at the front of the queue. If two or more jobs ask for the same number of GPUs, the earlier arrival goes first.
+
+SRF is a resource-aware baseline that requires no prediction. It shows what a scheduler can gain from the resource request alone, without any information about job duration.
+
+\subsection{Prediction-based Shortest Job First (SJF-Pred)}
+
+In SJF-Pred, the jobs in the queue are ordered based upon their estimated runtimes. Therefore, the job with the estimated shortest runtime will have priority. The estimated runtimes are generated through an ML model which is to be tested. The scheduler always takes the job with the shortest estimated runtime. If that job does not fit on any node, the scheduler waits, as under the other policies.
+
+SJF-Pred differs from traditional SJF. Traditional SJF assumes that the runtime of each job is known exactly. It does not use a predictive model. Under SJF-Pred, a model estimates the runtime instead. Therefore, if the model is inaccurate, the resulting schedules will also be suboptimal. The simulator allows a comparison among all 18 trained predictors. This makes it possible to measure the relation between prediction accuracy and schedule quality rather than assume it.
+
+\subsection{SJF-Oracle}
+
+SJF-Oracle orders the queue by the true runtime of each job, taken from the trace. It is not a deployable policy, because runtimes are unknown at submission time. It serves as a perfect-information SJF reference under the same placement rule. It is not a proven optimum for this setting, because when jobs differ in resource demand an ordering other than shortest runtime first can give a lower mean JCT.
+
+\Needspace*{5\baselineskip}
+\section{Integration of ML Predictions}
+\label{sec:predintegration}
+
+Each model developed from training data is saved to disk during training and then used by the simulator when evaluating them. Each model receives the same features as at training time, namely job resource requests, temporal features, and the number of other jobs whose nominal window contains the submission time. From these, each model predicts a runtime in seconds for each job in the test set.
+
+The steps include:
+\begin{enumerate}
+    \item Training each model based upon the training set.
+    \item Generating a predicted runtime for each job in the test set via the previously trained model.
+    \item Placing the test jobs, together with their true and predicted runtimes, into the simulator.
+    \item Running the simulator under FIFO, SRF, SJF-Oracle and SJF-Pred, the last once for each of the 18 predictors.
+    \item Recording the waiting time of each job under each policy.
+\end{enumerate}
+
+This process is repeated for each of the 18 prediction models, which gives 21 policy runs per cluster configuration.
+
+\Needspace*{5\baselineskip}
+\section{Evaluation Metrics for Scheduling}
+
+Cluster efficiency and user satisfaction are typically measured using \textbf{JCT}, which is the main scheduling metric. JCT is the time from the submission of a job to its completion, and mean JCT is its average over all jobs. Scheduling approaches such as Tetris~\cite{grandl2014multi} report mean JCT alongside makespan as a primary objective. A lower mean JCT indicates a more efficient scheduler, since runtimes are fixed in the simulator and any reduction in mean JCT comes from shorter waiting in the queue.
+
+In addition to reporting the mean, we report both the \textit{median wait time} and the \textit{95th percentile wait time}. The median is a general measure of typical performance, and the 95th percentile describes the experience of the worst-case delayed jobs. These three statistics together provide an overview of how long jobs have been waiting under each policy.
+
+\Needspace*{5\baselineskip}
+\section{Simulation Configuration}
+
+Table~\ref{tab:simconfig} summarizes the simulation configuration. Section~\ref{sec:gpuablation} reports an ablation in which the GPU request of each job is also enforced at placement. That ablation changes the placement rule alone. The job set, the runtime predictions, the node capacities, the arrival compression, the queue discipline and the single-node placement rule are identical in both conditions.
+
+\begin{table}[tbp]
+\centering
+\caption[Summary of configurations for simulations]{Simulation configuration summary.}
+\label{tab:simconfig}
+\begin{tabular}{ll}
+\hline
+\textbf{Parameter} & \textbf{Value} \\ 
+\hline
+Test job pool size          & 16{,}437 jobs \\ 
+Simulator mode              & DES \\ 
+Cluster size                & 32-GPU and 256-GPU clusters \\ 
+Scheduling policies         & 4 policy types: FIFO, SRF, SJF-Oracle, SJF-Pred \\ 
+ML predictors evaluated     & 18 models (Experiments A to F) \\ 
+Resource dimensions tracked & GPU count, CPU count \\ 
+Job splitting               & Not allowed (single-node placement) \\ 
+Primary metric              & JCT \\ 
+Secondary metrics           & Median wait, P95 wait, slowdown, Wilcoxon $p$-value \\ 
+\hline
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:simconfig} describes each component of the simulation environment, which has been designed to allow for a rigorous assessment of the performance advantage provided by the use of ML-assisted scheduling under real-world cluster operating conditions. By maintaining the original order of occurrence of each job within the test set, the DES replicates the temporal aspects of the bursty behavior and queueing characteristics present in a production environment using the Alibaba GPU cluster. Additionally, every job is assigned whole to a single node. Because placement enforces CPU capacity only, the 32-GPU and 256-GPU names identify nominal cluster configurations, and the reported gains compare priority orderings under the stated CPU constraints rather than GPU-feasible packing. Moreover, testing 18 ML predictors against two heuristic baselines (FIFO and SRF) and the SJF-Oracle reference shows how predictive accuracy translates into mean JCT and tail latency at two cluster scales. Also, for the tree-based categorical policies, XGBoost and Random Forest used One-Hot encoding, while LightGBM received the two categorical columns in their native form. This model appears as SJF-LightGBM (Categorical) in the following chapter. A one-hot LightGBM was also trained in Experiment~B. Its test MAE of 6{,}374\,s is slightly higher than the 6{,}352\,s of the native categorical variant, and only the native variant is carried into the simulation. Finally, the inclusion of the Wilcoxon Signed-Rank Test allows for statistical validation that any improvements in JCT reported in the following chapter are due to actual improvement rather than chance.
+
+\subsection{Simulation Execution Performance}
+
+Because all model predictions are computed once before the simulation starts, the cost of each run is dominated by the repeated scan of the pending queue and by memory access rather than by model inference. Each policy run over the 16{,}437 test jobs completes quickly in both cluster configurations, so the full policy grid of 21 runs per cluster is practical on a single machine.

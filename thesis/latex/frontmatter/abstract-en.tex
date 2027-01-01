@@ -1,0 +1,12 @@
+\begin{abstract}\label{chp:abstract}
+\vspace{-1.5em}
+
+GPU cluster schedulers decide which jobs to run without knowing their runtimes. Predicting these runtimes can help schedulers reduce waiting times. The predict-then-optimize approach trains a model to minimize prediction error and schedules with its output. This thesis examines whether lower prediction error leads to better scheduling.
+
+Using the Alibaba Platform for Artificial Intelligence (PAI) trace, we combine runtime prediction with scheduling simulation. A sweep-line algorithm creates workload features from overlapping nominal job windows. We compare three tree-based and three deep learning model families across 18 configurations. Each predictor drives a shortest-job-first policy in a discrete-event simulator. Experiments use nominal 32-GPU and 256-GPU clusters with arrivals accelerated tenfold. We test CPU-only placement and combined CPU and GPU placement. GPU requests are truncated to whole numbers.
+
+LightGBM achieves the lowest mean absolute error (MAE). Under CPU constraints alone, categorical XGBoost leads the prediction-based policies in the smaller cluster, reducing mean job completion time (JCT) by 56.25\% relative to FIFO. Despite a higher test MAE than LightGBM, categorical LSTM leads in the larger cluster with a 57.25\% reduction. In these experiments, scheduling gains track runtime ranking quality, measured by Spearman correlation, more closely than MAE. With GPU constraints added, all static categorical models outperform FIFO in mean JCT, and categorical LSTM leads the prediction-based policies in both clusters.
+
+Prediction error alone is therefore not enough to choose a predictor for scheduling. How well its predictions order the jobs also matters.
+
+\end{abstract}

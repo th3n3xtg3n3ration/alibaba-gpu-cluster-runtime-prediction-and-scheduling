@@ -1,0 +1,28 @@
+{
+  "metrics": {
+    "mae": 7087.141795756208,
+    "rmse": 15167.685113990878,
+    "r2": 0.05033915602879757,
+    "mape": 30.900936079961006,
+    "mdae": 2366.3121249254687,
+    "train_time": 80.2245500087738
+  },
+  "best_params": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "criterion": "squared_error",
+    "max_depth": 20,
+    "max_features": 0.7,
+    "max_samples": 0.8,
+    "min_samples_leaf": 3,
+    "min_samples_split": 2,
+    "n_estimators": 150
+  },
+  "feature_mode": "with_categorical_onehot",
+  "train_size": 65747,
+  "test_size": 16437,
+  "experiment": "exp_b",
+  "model": "rf_oh",
+  "timestamp": "2026-09-13T11:57:25.900367+00:00",
+  "status": "complete"
+}

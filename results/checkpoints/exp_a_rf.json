@@ -1,0 +1,28 @@
+{
+  "metrics": {
+    "mae": 16968.852885706936,
+    "rmse": 21531.705536154434,
+    "r2": -0.9137569787960973,
+    "mape": 122.10267860373628,
+    "mdae": 15596.853578765564,
+    "train_time": 17.371078968048096
+  },
+  "best_params": {
+    "bootstrap": true,
+    "ccp_alpha": 0.0,
+    "criterion": "squared_error",
+    "max_depth": 20,
+    "max_features": 0.7,
+    "max_samples": 0.8,
+    "min_samples_leaf": 1,
+    "min_samples_split": 2,
+    "n_estimators": 150
+  },
+  "feature_mode": "numeric_only",
+  "train_size": 65747,
+  "test_size": 16437,
+  "experiment": "exp_a",
+  "model": "rf",
+  "timestamp": "2026-09-13T11:57:25.388026+00:00",
+  "status": "complete"
+}

@@ -1,0 +1,362 @@
+[
+  {
+    "kume": "32",
+    "politika": "SJF-Oracle",
+    "W_jobid": 126446092.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133148621.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SRF (Heuristic)",
+    "W_jobid": 90538832.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 131369625.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-Random Forest (Numeric)",
+    "W_jobid": 74176823.0,
+    "p_jobid": 8.496221002511675e-38,
+    "W_konumsal": 82995120.5,
+    "p_konumsal": 1.309914220325802e-165,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-XGBoost (Numeric)",
+    "W_jobid": 95519342.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 132988483.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-LightGBM (Numeric)",
+    "W_jobid": 101768732.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133019497.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-Random Forest (Categorical)",
+    "W_jobid": 109693288.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 133045172.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-XGBoost (Categorical)",
+    "W_jobid": 111755548.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133053682.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-LightGBM (Categorical)",
+    "W_jobid": 111251658.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 133008122.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN (Numeric)",
+    "W_jobid": 94262563.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 132875144.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-LSTM (Numeric)",
+    "W_jobid": 89187452.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 132918966.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN-LSTM (Numeric)",
+    "W_jobid": 100161872.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133055162.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN (Categorical)",
+    "W_jobid": 110683677.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 133075349.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-LSTM (Categorical)",
+    "W_jobid": 114685265.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133082197.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN-LSTM (Categorical)",
+    "W_jobid": 111567891.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133048421.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN (Numeric Sequence)",
+    "W_jobid": 65158917.5,
+    "p_jobid": 0.9857467795576217,
+    "W_konumsal": 57648150.5,
+    "p_konumsal": 1.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-LSTM (Numeric Sequence)",
+    "W_jobid": 21947975.0,
+    "p_jobid": 1.0,
+    "W_konumsal": 328175.5,
+    "p_konumsal": 1.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN-LSTM (Numeric Sequence)",
+    "W_jobid": 93657956.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 128759469.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN (Categorical Sequence)",
+    "W_jobid": 84771219.5,
+    "p_jobid": 1.4731659735840254e-203,
+    "W_konumsal": 132297654.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-LSTM (Categorical Sequence)",
+    "W_jobid": 79879710.0,
+    "p_jobid": 1.8767242336723667e-110,
+    "W_konumsal": 132171676.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "32",
+    "politika": "SJF-CNN-LSTM (Categorical Sequence)",
+    "W_jobid": 103551176.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 133188635.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-Oracle",
+    "W_jobid": 99810541.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 109737336.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SRF (Heuristic)",
+    "W_jobid": 74621489.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 97542280.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-Random Forest (Numeric)",
+    "W_jobid": 62323790.5,
+    "p_jobid": 2.6518700438533808e-61,
+    "W_konumsal": 67117471.0,
+    "p_konumsal": 4.68981280945123e-133,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-XGBoost (Numeric)",
+    "W_jobid": 79886761.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 103427730.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-LightGBM (Numeric)",
+    "W_jobid": 84965154.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 104558925.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-Random Forest (Categorical)",
+    "W_jobid": 87990846.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 106658177.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-XGBoost (Categorical)",
+    "W_jobid": 89035995.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 106463904.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-LightGBM (Categorical)",
+    "W_jobid": 89579097.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 106477293.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN (Numeric)",
+    "W_jobid": 81107120.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 102762879.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-LSTM (Numeric)",
+    "W_jobid": 80176987.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 106261141.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN-LSTM (Numeric)",
+    "W_jobid": 85493375.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 104835269.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN (Categorical)",
+    "W_jobid": 91115206.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 105723328.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-LSTM (Categorical)",
+    "W_jobid": 93407090.5,
+    "p_jobid": 0.0,
+    "W_konumsal": 106700910.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN-LSTM (Categorical)",
+    "W_jobid": 91900118.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 106563130.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN (Numeric Sequence)",
+    "W_jobid": 51614785.0,
+    "p_jobid": 0.99999515436254,
+    "W_konumsal": 47742689.0,
+    "p_konumsal": 1.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-LSTM (Numeric Sequence)",
+    "W_jobid": 20601386.0,
+    "p_jobid": 1.0,
+    "W_konumsal": 9667109.5,
+    "p_konumsal": 1.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN-LSTM (Numeric Sequence)",
+    "W_jobid": 81941339.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 101154683.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN (Categorical Sequence)",
+    "W_jobid": 62576927.0,
+    "p_jobid": 8.86998589784788e-65,
+    "W_konumsal": 84340659.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-LSTM (Categorical Sequence)",
+    "W_jobid": 73135863.5,
+    "p_jobid": 1.6406408091191925e-307,
+    "W_konumsal": 101411620.0,
+    "p_konumsal": 0.0,
+    "n": 16437
+  },
+  {
+    "kume": "256",
+    "politika": "SJF-CNN-LSTM (Categorical Sequence)",
+    "W_jobid": 82065979.0,
+    "p_jobid": 0.0,
+    "W_konumsal": 104841975.5,
+    "p_konumsal": 0.0,
+    "n": 16437
+  }
+]

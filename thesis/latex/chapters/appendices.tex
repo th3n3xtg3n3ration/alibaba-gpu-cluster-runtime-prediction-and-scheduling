@@ -1,0 +1,152 @@
+\appendix
+
+\chapter{Per-Experiment Prediction Results}\label{chp:app1}
+\addtocontents{toc}{\protect\setcounter{tocdepth}{0}}
+
+This appendix lists the full results for each of the six experiments (A through F) in Chapter~\ref{chp:prediction}. In addition to the per-experiment results listed in this appendix, these tables will allow a reader to directly compare performance among each of the different model setups used in each of the six experiments. Table~\ref{tab:predresults} in Chapter~\ref{chp:results} reports 18 of these 19 configurations in one table and omits LightGBM (One-Hot), which Table~\ref{tab:expb-full} includes.
+
+\section{Experimental Data Summary}
+
+Table~\ref{tab:data-summary} describes the dataset characteristics, feature setup, target variable and input structure for each of the six experiments. Each experiment uses the same time-ordered 80/20 split of the 82{,}184 samples. This gives 65{,}747 training samples and 16{,}437 testing samples. In Experiments E and F the sliding window of ten jobs leaves 65{,}738 training windows, and the shapes in the table are those of the three-dimensional tensors fed to the network rather than of the underlying feature matrices. The test set keeps all 16{,}437 windows, because the last nine training rows are prepended to it so that its first job also has a full window. Every experiment predicts the raw job run-time as seconds ($y$).
+
+\begin{table}[H]
+\centering
+\caption[Dataset dimensions and feature configuration]{Dataset dimensions and feature configuration per experiment. $d$ is the number of input features. All experiments use the same chronological 80/20 split.}
+\label{tab:data-summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrllll}
+\hline
+\textbf{Exp} & \textbf{Feature Mode} & \textbf{$d$} & \textbf{X\_train} & \textbf{X\_test} & \textbf{Target ($y$)} & \textbf{Input Framing} \\ 
+\hline
+A & Numeric only & 9 & $65{,}747 \times 9$ & $16{,}437 \times 9$ & $y$ & Independent rows \\ 
+B (One-Hot) & Numeric + Categorical (One-Hot) & 591 & $65{,}747 \times 591$ & $16{,}437 \times 591$ & $y$ & Independent rows \\ 
+B (Native) & Numeric + Categorical (Native) & 11 & $65{,}747 \times 11$ & $16{,}437 \times 11$ & $y$ & Independent rows \\ 
+C & Numeric only & 9 & $65{,}747 \times 9$ & $16{,}437 \times 9$ & $y$ & Independent rows ($w=1$) \\ 
+D & Numeric + Categorical (One-Hot) & 591 & $65{,}747 \times 591$ & $16{,}437 \times 591$ & $y$ & Independent rows ($w=1$) \\ 
+E & Numeric only & 9 & $65{,}738 \times 10 \times 9$ & $16{,}437 \times 10 \times 9$ & $y$ & Sliding window ($w=10$) \\
+F & Numeric + Categorical (One-Hot) & 591 & $65{,}738 \times 10 \times 591$ & $16{,}437 \times 10 \times 591$ & $y$ & Sliding window ($w=10$) \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+The nine numeric characteristics are: gpu\_demand, number of CPUs, number of instances, arrival time (in seconds), the hour of the day, the day of the week, the load on the cluster by number of CPUs, the load on the cluster by number of GPUs, and active job count.
+
+\Needspace*{4\baselineskip}
+In the experiments that use One-Hot encoding (B, D, F) the two categorical characteristics, user and gpu\_type, expand into 582 binary indicator columns, which gives 591 input values in total. LightGBM processes categorical data natively and receives the two characteristics directly as categories, so $d=11$.
+
+\section{Experiment A: Tree-based Models, Numeric Features Only}
+
+Table~\ref{tab:expa-full} lists all the results from Experiment A. All three models have been trained using 65{,}747 examples, each example containing nine numeric feature attributes ($d=9$). These attribute names can be found in Table~\ref{tab:features}. The two categorical attributes were not used and the numeric attributes were not encoded.
+
+\begin{table}[H]
+\centering
+\caption[Results for Experiment A]{Experiment A, tree-based models with numeric features. Metrics on the original runtime scale of the test set. Bold marks the best value per column.}
+\label{tab:expa-full}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+\textbf{LightGBM} & \textbf{7{,}631} & \textbf{3{,}985} & 15{,}884 & \textbf{3{,}053} & $-$0.04 \\ 
+XGBoost & 8{,}314 & 5{,}305 & \textbf{15{,}792} & 4{,}015 & \textbf{$-$0.03} \\ 
+Random Forest & 16{,}969 & 15{,}597 & 21{,}532 & 12{,}210 & $-$0.91 \\ 
+\hline
+\end{tabular}
+\end{table}
+
+\section{Experiment B: Tree-based Models, Categorical Features}
+
+Table~\ref{tab:expb-full} lists the results for Experiment B. As such, adding the One-Hot encoded \texttt{gpu\_type} and \texttt{user} variables as additional features increases the total number of dimensions in the feature space from nine to 591. This is also the biggest single improvement of all of the experiments. For XGBoost, One-Hot encoding of the \texttt{gpu\_type} and \texttt{user} variables raised the test R\textsuperscript{2} from $-$0.03 to 0.14, a gain of 0.17. LightGBM's native handling of categorical values ($d=11$) produces a competitive result. It does not have the same dimensionality issues as the One-Hot encoded data.
+
+\begin{table}[H]
+\centering
+\caption[Results for Experiment B]{Experiment B, tree-based models with one-hot \texttt{gpu\_type} and \texttt{user}. LightGBM Native uses its built-in categorical handling. Bold marks the best value per column.}
+\label{tab:expb-full}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+\textbf{LightGBM (Native Categorical)} & \textbf{6{,}352} & 3{,}005 & \textbf{13{,}958} & 2{,}122 & \textbf{0.20} \\ 
+LightGBM (One-Hot) & 6{,}374 & 2{,}678 & 14{,}586 & \textbf{1{,}876} & 0.12 \\ 
+XGBoost (One-Hot) & 6{,}909 & 3{,}128 & 14{,}443 & 2{,}631 & 0.14 \\ 
+Random Forest (One-Hot) & 7{,}087 & \textbf{2{,}366} & 15{,}168 & 3{,}090 & 0.05 \\ 
+\hline
+\end{tabular}}
+\end{table}
+
+\section{Experiment C: Static Deep Learning, Numeric Features Only}
+
+Table~\ref{tab:expc-full} shows results from Experiment C. The three DL architectures all receive the same nine numeric features as those used in Experiment A. However, the features are delivered as single step sequential data ($w=1$). All three models had $R^{2}$ values near zero, but each exceeded the best numeric-only tree model of Experiment A on $R^{2}$, and CNN also had a lower MAE than every Experiment A model. The best categorical tree model of Experiment B remained better on both MAE and $R^{2}$. Although CNN is best of the three for MAE, it had a negative value for $R^{2}$, which means that it explained less variance than simply predicting the mean.
+
+\begin{table}[H]
+\centering
+\caption[Results for Experiment C]{Experiment C, static DL models using numeric features only. Bold marks the best value per column.}
+\label{tab:expc-full}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+\textbf{CNN} & \textbf{6{,}454} & \textbf{3{,}166} & 15{,}715 & \textbf{1{,}860} & $-$0.02 \\ 
+CNN-LSTM Hybrid & 7{,}020 & 4{,}359 & \textbf{15{,}400} & 2{,}870 & \textbf{0.02} \\ 
+LSTM & 8{,}184 & 6{,}442 & 15{,}562 & 4{,}216 & 0.00 \\ 
+\hline
+\end{tabular}
+\end{table}
+
+\section{Experiment D: Static Deep Learning, Categorical Features}
+
+Table~\ref{tab:expd-full} presents the performance data for Experiment D. Adding one-hot encoded categorical variables increased the number of input dimensions from nine to 591 ($w=1$), thus improving the $R^2$ score of each of the three DL models when compared to Experiment C. The LSTM model showed a small improvement in its $R^2$ statistic, from 0.00 to 0.02. This suggests that both \texttt{user} and \texttt{gpu\_type} provide useful information about the outcome variable for the LSTM. Nevertheless, the highest $R^2$ value obtained by any of the DL models was 0.11 for CNN-LSTM, compared with 0.20 for the best performing tree based model in Experiment B.
+
+\begin{table}[H]
+\centering
+\caption[Results for Experiment D]{Experiment D, static DL models using One-Hot encoding for categorical features. Bold marks the best value per column.}
+\label{tab:expd-full}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+\textbf{CNN-LSTM Hybrid} & \textbf{6{,}618} & \textbf{3{,}607} & \textbf{14{,}702} & 2{,}230 & \textbf{0.11} \\ 
+CNN & 6{,}959 & 3{,}758 & 15{,}018 & 2{,}461 & 0.07 \\ 
+LSTM & 7{,}182 & 3{,}945 & 15{,}403 & \textbf{2{,}051} & 0.02 \\ 
+\hline
+\end{tabular}
+\end{table}
+
+\section{Experiment E: Temporal Deep Learning, Numeric Features}
+
+Table~\ref{tab:expe-full} presents the results for Experiment E. The sliding window technique extended the size of the sequences from $w=1$ to $w=10$. This was achieved by adding nine numerical features into the sequence ($d=9$) allowing each of the three DL models to see the ten most recent jobs. However, despite having a richer temporal history than the static models used in Experiment C, only the LSTM lowered its MAE relative to Experiment C, and none of the three models reached a positive $R^2$. This suggests that consecutive jobs in the trace carry little useful temporal signal for these models.
+
+\begin{table}[H]
+\centering
+\caption[Results for Experiment E]{Experiment E, temporal DL models with a window of 10, numeric features. Bold marks the best value per column.}
+\label{tab:expe-full}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+\textbf{LSTM} & \textbf{6{,}923} & \textbf{4{,}379} & \textbf{15{,}627} & \textbf{2{,}764} & \textbf{$-$0.01} \\ 
+CNN & 8{,}512 & 6{,}624 & 15{,}712 & 4{,}520 & $-$0.02 \\ 
+CNN-LSTM Hybrid & 8{,}907 & 7{,}269 & 15{,}723 & 4{,}907 & $-$0.02 \\ 
+\hline
+\end{tabular}
+\end{table}
+
+\section[Experiment F: Temporal Deep Learning, Categorical Features]{Experiment F: Temporal Deep Learning,\texorpdfstring{\\}{ }Categorical Features}
+
+Table~\ref{tab:expf-full} shows the outcomes for Experiment F. Experiment F represents a mix of the two worst aspects of Experiments D and E: the categorical feature set is high dimensional while the sequencing frame is identical to that of Experiment E. Even so, CNN performs slightly better than it did in Experiment E ($R^2 = 0.04$ versus $-0.02$). However, LSTM performed significantly worse than in Experiment D ($R^2 = -0.27$). These outcomes suggest that the high-dimensional sparse sequence input hinders LSTM optimization. In addition, the CNN-LSTM hybrid also performed worse when compared to Experiment E.
+
+\begin{table}[H]
+\centering
+\caption[Results for Experiment F]{Experiment F, temporal DL models with a window of 10, one-hot categorical features. Bold marks the best value per column.}
+\label{tab:expf-full}
+\begin{tabular}{lrrrrr}
+\hline
+\textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+\textbf{CNN} & \textbf{6{,}704} & \textbf{3{,}794} & \textbf{15{,}285} & \textbf{2{,}523} & \textbf{0.04} \\ 
+CNN-LSTM Hybrid & 10{,}212 & 9{,}693 & 16{,}083 & 6{,}112 & $-$0.07 \\ 
+LSTM & 13{,}169 & 13{,}582 & 17{,}562 & 8{,}566 & $-$0.27 \\ 
+\hline
+\end{tabular}
+\end{table}

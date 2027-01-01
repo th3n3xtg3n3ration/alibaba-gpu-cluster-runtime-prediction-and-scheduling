@@ -1,0 +1,209 @@
+\chapter{Prediction Models}\label{chp:prediction}
+
+This chapter describes the ML and DL models that have been developed for predicting the runtime of GPU jobs. Section~\ref{sec:formulation} establishes the framework for the prediction task. In Sections~\ref{sec:treebased} and~\ref{sec:deeplearning}, we provide details on the six different models that were designed. Section~\ref{sec:training} provides an overview of our experimental protocol. It explains how we divided the data into training, validation, and testing sets, and how we configured the hyperparameters of each model.
+
+We ran six experiments using a systematic ablation design as presented in Table~\ref{tab:experiments}. The ablation design allows us to study the individual effects of three factors that determine which model architecture performs best: model family (tree-based ML vs.\ DL), feature set (categorical-augmented vs.\ numeric-only), and input framing (sliding-window sequence vs.\ independent rows). We fixed one or more aspects of the design to evaluate the contribution to predictive accuracy from each factor in each experiment.
+
+The cleaned dataset of 82{,}184 jobs was split chronologically into 80\% for training (65{,}747 jobs) and 20\% for testing (16{,}437 jobs) as discussed in Chapter~\ref{chp:dataset}. The target variable is the raw job runtime in seconds ($y$). All experiments involving only numeric features (Experiments~A, C, E) utilized nine features ($d=9$). Experiments using categorical features with One-Hot encoding (Experiments~B, D, F) expanded the feature space to 591 dimensions ($d=591$) due to the addition of categorical representations for \texttt{user} and \texttt{gpu\_type}. LightGBM can handle native categorical variables, so it was able to utilize eleven features ($d=11$) in Experiment~B.
+
+\begin{table}[tbp]
+\centering
+\caption[Experiment taxonomy]{Experiment taxonomy.}
+\label{tab:experiments}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{lllll}
+\hline
+\textbf{Exp} & \textbf{Model Family} & \textbf{Model} & \textbf{Feature Set} & \textbf{Input Framing} \\
+\hline
+\multirow{3}{*}{A} & \multirow{3}{*}{ML} & Random Forest & \multirow{3}{*}{Numeric only} & \multirow{3}{*}{Independent rows} \\
+                   &                     & XGBoost       &                               & \\
+                   &                     & LightGBM      &                               & \\
+\hline
+\multirow{4}{*}{B} & \multirow{4}{*}{ML} & Random Forest & \multirow{4}{*}{Numeric + Categorical} & \multirow{4}{*}{Independent rows} \\
+                   &                     & XGBoost       &                               & \\
+                   &                     & LightGBM (Native)&                               & \\
+                   &                     & LightGBM (One-Hot)&                               & \\
+\hline
+\multirow{3}{*}{C} & \multirow{3}{*}{DL} & CNN    & \multirow{3}{*}{Numeric only} & \multirow{3}{*}{Independent rows ($w=1$)} \\
+                   &                     & LSTM   &                               & \\
+                   &                     & CNN-LSTM &                               & \\
+\hline
+\multirow{3}{*}{D} & \multirow{3}{*}{DL} & CNN    & \multirow{3}{*}{Numeric + Categorical} & \multirow{3}{*}{Independent rows ($w=1$)} \\
+                   &                     & LSTM   &                               & \\
+                   &                     & CNN-LSTM &                               & \\
+\hline
+\multirow{3}{*}{E} & \multirow{3}{*}{DL} & CNN    & \multirow{3}{*}{Numeric only} & \multirow{3}{*}{Sliding window ($w=10$)} \\
+                   &                     & LSTM   &                               & \\
+                   &                     & CNN-LSTM &                               & \\
+\hline
+\multirow{3}{*}{F} & \multirow{3}{*}{DL} & CNN    & \multirow{3}{*}{Numeric + Categorical} & \multirow{3}{*}{Sliding window ($w=10$)} \\
+                   &                     & LSTM   &                               & \\
+                   &                     & CNN-LSTM &                               & \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+\Needspace*{5\baselineskip}
+\section{Problem Formulation}
+\label{sec:formulation}
+
+Predicting the runtime of a job is formulated as learning a predictive model for a regression problem. Specifically, the goal is to learn a function $f: \mathbb{R}^d \rightarrow \mathbb{R}_{>0}$, which maps an input feature vector $\mathbf{x} \in \mathbb{R}^d$ to a positive real value. The vector represents a job submitted at a particular point in time, and $d$ denotes the number of features. This model is trained using supervised regression to minimize the expected prediction error across all unseen jobs:
+
+\begin{equation}
+    f^* = \arg\min_f \; \mathbb{E}\left[\mathcal{L}(f(\mathbf{x}), y)\right]
+\end{equation}
+
+where $y$ is the true runtime of the job (in seconds) and $\mathcal{L}$ is a loss function such as MAE. In practice, the optimal function $f^*$ is selected based upon the empirical loss $\mathcal{L}$ on a separate validation dataset, which may include multiple rounds of model selection and hyperparameter optimization.
+
+Note that each model is designed to output the predicted runtime, $\hat{y}$, directly in seconds without applying any log-transformation. This ensures that the cost functions assess errors in terms of the actual runtime scale.
+
+However, this section also highlights a critical distinction regarding how the predictive objectives defined above relate to the ultimate scheduling objective. Under the PtO framework, the best model $f^*$ is the one that produces the minimum value of the loss function $\mathcal{L}$. This model is assumed to be the one that will result in optimal system-level scheduling metrics such as JCT.
+
+This thesis challenges this assumption, specifically whether minimizing a statistical loss like MAE strictly guarantees superior scheduling outcomes, by formally defining what it means to train models under PtO assumptions, and then comparing these models against each other in Chapter~\ref{chp:results}.
+
+\Needspace*{5\baselineskip}
+\section{Traditional Machine Learning Models}
+\label{sec:treebased}
+
+\subsection{Random Forest}
+
+Random Forest~\cite{breiman2001random} assembles multiple decision trees that are individually built from bootstrap samples of the training data. For each decision node in a tree, only a randomly sampled set of features is evaluated to create uncorrelated trees and decrease the total variance of the model's predictions. Averaging over all trees produces the final prediction for new examples.
+
+The hyperparameters were searched over using a staged evaluation process. These are the number of trees, the maximum depth, the minimum samples per split and per leaf, the fraction of features considered at each split, and the fraction of samples drawn for each tree. The optimal combination, found by cross-validation within the training set, is shown in Table~\ref{tab:hyperparams}.
+
+\subsection{XGBoost}
+
+XGBoost~\cite{chen2016xgboost} employs gradient boosting: one by one, additional decision trees are generated for an ensemble using the residual values of the previously generated ensemble as input. In addition to this standard technique, XGBoost uses both $L_1$ and $L_2$ regularization terms when generating trees. These help control overfitting due to feature noise, which allows XGBoost to be used with noisy data. Unregularized gradient boosting models cannot be so easily utilized in this setting.
+
+A multi-stage search process was employed to find appropriate hyperparameter configurations to optimize predictive performance. Specifically, the search covered the number of boosting iterations, maximum tree depth, minimum child weight, $L_2$ regularization, and the row and column subsampling ratios. The learning rate was held at 0.05 in the randomized stage and varied around that value in the grid stage. $L_1$ regularization was fixed at zero. Early stopping was also applied during training to avoid overfitting: training was halted once it became apparent that performance on the validation set had ceased improving after a predetermined number of consecutive iterations. The optimal configuration found through this search process is detailed in Table~\ref{tab:hyperparams}.
+
+\subsection{LightGBM}
+
+LightGBM~\cite{ke2017lightgbm} accelerates gradient boosting through two core methods: GOSS and EFB. GOSS randomly samples a subset of the examples that have a weak gradient. EFB bundles sparse features into a single feature if they can never be simultaneously non-zero. When combined, the above approaches enable training speeds much greater than XGBoost when working with very large datasets. Ke et al. report accuracy comparable to XGBoost on their benchmarks.
+
+All hyperparameters were tuned to optimize performance using the same multi-stage process as XGBoost, including early stopping, except that the learning rate was sampled from 0.01, 0.02 and 0.05 in the randomized stage before being varied around the selected value in the grid stage. The final configuration is shown in Table~\ref{tab:hyperparams}.
+
+\Needspace*{5\baselineskip}
+\section{Deep Learning Models}
+\label{sec:deeplearning}
+
+DL models have the ability to view the feature vector as a temporal sequence. Therefore, every row in the training set is considered to be one time step. Using a sliding window of fixed length $w$ creates input sequences. For job~$i$ the input consists of the feature rows of job~$i$ and of the $w-1$ jobs submitted immediately before it. With $w=1$ the model sees only job~$i$, so Experiments C and D use independent rows. Experiments E and F use a ten-job window. The first nine training rows cannot form a full window, so these two experiments train on 65{,}738 sequences. With $w=10$ the DL models can therefore use short-term temporal autocorrelation in the workload, which the tree-based models cannot, since they treat every job independently.
+
+Many production GPU cluster users have bursty characteristics in their submissions. They will submit large numbers of identical hyperparameter search trials in rapid succession. The network can learn based on the last few minutes of what has been happening in the cluster if it is experiencing small interactive debug sessions or large-scale, long-running distributed training sessions. The sliding window exposes the network to the jobs submitted in the preceding minutes.
+
+The conversion of fixed-length tables into the multi-dimensional time-series format ($\text{samples} \times \text{window size} \times \text{features}$) changes the learning task from row-wise regression to sequence-to-vector regression. The value of the parameter $w$ represents the memory horizon of the model. A larger window provides a longer period of time over which to gain insight into what happened previously in the system. However, there is a greater likelihood that some portion of the information contained in the window is outdated or irrelevant, because the cluster environment changes frequently. Smaller windows could potentially miss out on important trends in how the system behaves over time.
+
+
+\Needspace*{12\baselineskip}
+\subsection{LSTM}
+
+The LSTM network~\cite{hochreiter1997long,gers2000learning} processes the input sequence one step at a time. At each step, the hidden state $\mathbf{h}_t$ and cell state $\mathbf{c}_t$ are updated according to the standard LSTM equations:
+
+\begin{align}
+    \mathbf{f}_t &= \sigma(\mathbf{W}_f [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_f) \\ 
+    \mathbf{i}_t &= \sigma(\mathbf{W}_i [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_i) \\ 
+    \tilde{\mathbf{c}}_t &= \tanh(\mathbf{W}_c [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_c) \\ 
+    \mathbf{c}_t &= \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \tilde{\mathbf{c}}_t \\ 
+    \mathbf{o}_t &= \sigma(\mathbf{W}_o [\mathbf{h}_{t-1}, \mathbf{x}_t] + \mathbf{b}_o) \\ 
+    \mathbf{h}_t &= \mathbf{o}_t \odot \tanh(\mathbf{c}_t)
+\end{align}
+
+where $\sigma$ denotes the sigmoid activation function, and $\odot$ denotes element-wise multiplication. The hidden state from the last time step is then passed through a fully connected output layer to produce the runtime estimate.
+
+For this thesis, the LSTM model consisted of multiple stacked LSTM layers, with layer normalization on the last hidden state, dropout regularization and a linear output layer. We have experimented with varying parameters, including numbers of hidden units and number of layers, and chose our best hyperparameters using a hyperparameter search. The window size is not tuned. It is fixed by the experiment design, $w=1$ in Experiments C and D and $w=10$ in Experiments E and F. Our optimal configurations can be seen in Table~\ref{tab:hyperparams}.
+
+The internal gates used in LSTMs provide protection against the vanishing gradient problem typical of standard recurrent neural networks (RNNs). In addition to this, the cell state $\mathbf{c}_t$ serves as an internal memory ``conveyor belt'', allowing the network to extract the long-term effect of large-scale distributed training tasks. Also, the forget gate $\mathbf{f}_t$ provides the network with the ability to remove any previous information deemed as irrelevant due to rapid changes in cluster workloads. The one-hot encoded input is sparse and high-dimensional, which makes the LSTM prone to overfitting. Dropout regularization was therefore applied.
+
+\subsection{1D-CNN}
+
+The 1D-CNN applies learnable convolutional filters to the input sequence across its time dimension. Each filter finds a specific local pattern within the sequence. Multiple filters can be used in parallel. After applying all filters, the produced feature maps go through a global average pooling layer that reduces the temporal features of the sequence into a fixed-size vector. Finally, an output layer with a fully connected structure is applied to this vector.
+
+The network has one block, a 1D convolutional layer followed by batch normalization and a rectified linear unit (ReLU). Global average pooling then reduces the feature maps to one vector per job, followed by dropout, a 32-unit hidden layer with ReLU, and a linear output unit. The number of filters was determined for each experiment via a hyperparameter search. The kernel size was searched over 3 and 5 in Experiments E and F, and is 1 in Experiments C and D, where the window holds a single job. All final configuration parameters can be found in Table~\ref{tab:hyperparams}.
+
+\subsection{CNN-LSTM}
+
+The CNN-LSTM model combines the local pattern recognition that convolutional layers can perform with the sequential memory that LSTM layers can remember. First, the input sequence is passed through a 1D convolutional block which captures local features from the input sequence at every time step. Then, the feature maps produced by the convolutional block are passed to stacked LSTM layers that determine how those features relate temporally. After the LSTM layers, layer normalization, a 32-unit hidden layer with ReLU, dropout and a linear output unit complete the architecture. The number of convolutional filters and the number of hidden units in the LSTM, as well as all the other architectural parameters, were adjusted per experiment and documented in Table~\ref{tab:hyperparams}.
+
+By using this hybrid approach, we can take advantage of both short-range local patterns, which are recognized by the convolutional filters, and long-range temporal dependencies, which are recognized by the LSTM. This could potentially be beneficial for datasets that have local bursts of activity but also have some longer-term trends in their data.
+
+Also, since pure LSTMs tend to be sensitive to high-frequency noise present in sparse tabular datasets, this architecture can mitigate this sensitivity. Since the architecture has a 1D convolutional block before the LSTM, it is able to distill the high-dimensional input sequence into abstract representations of features that are local to every time step. So when the refined embeddings are passed to the LSTM layer, it is now able to ignore localized bursts of activity and only look for macroscopic temporal relationships.
+
+\Needspace*{5\baselineskip}
+\section{Training Setup and Evaluation Protocol}
+\label{sec:training}
+
+\subsection{Data Splitting}
+
+The training and test splits follow the chronological rule of Chapter~\ref{chp:dataset}, so no information flows from the test set into training. The first 80\% of jobs, or 65{,}747 samples, ordered by submission time formed the training set. The last 20\% of jobs, or 16{,}437 samples, formed the test set. For the tree-based models, hyperparameters were selected by shuffled three-fold cross-validation within the training set. The final refit of XGBoost and LightGBM held out the last 10\% of the training set in time order for early stopping. When developing DL models, the last 20\% of the training set in time order was withheld as a validation set for early stopping and hyperparameter selection. The test set was only used at the end of the process once all model selection had been completed.
+
+Random Forest and XGBoost minimize the squared error, and LightGBM minimizes the absolute error. The DL models minimize the mean squared error on the min-max scaled target, and their predictions are mapped back to seconds before evaluation. For the tree-based models, hyperparameter configurations were ranked by cross-validated MAE. For the DL models, configurations were ranked by the RMSE on the scaled validation set, and the final weights are those of the epoch with the lowest validation loss.
+
+Enforcing a strict temporal split between training and test data, as opposed to a randomized train-test split, is a fundamental requirement in order to ensure accurate workload prediction. Workloads on real-world GPU clusters are continuously subject to \textit{concept drift}. That is, the underlying distributions of job types, user behavior, and available hardware change over time. Thus, a randomized split would allow the model to be trained on future states of the cluster in order to predict prior events. This directly violates the fundamental concept of time's arrow and provides overly optimistic performance estimates due to data leakage. As such, our evaluation methodology reproduces the temporal ordering a deployed scheduler would face, in which only past jobs are available for training. Whether every input feature could also be computed at decision time is a separate question, addressed in Section~\ref{sec:limitations}.
+
+
+\subsection{Evaluation Metrics}
+
+Model performance is evaluated with five error metrics, each calculated from the original, non-transformed runtime values, and one ranking metric:
+
+\begin{itemize}
+    \item \textit{\textbf{MAE}:} Average absolute difference between prediction and actual execution times. MAE is in seconds and is less affected by extreme values than RMSE.
+    \item \textit{\textbf{RMSE}:} Square root of the average squared difference. Squaring the errors makes RMSE dominated by the few very long jobs.
+    \item \textit{\textbf{R\textsuperscript{2}} (Coefficient of Determination):} Proportion of variance in true execution time explained by the model. If R\textsuperscript{2} = 1.0, then there is a perfect fit. If R\textsuperscript{2} = 0.0, then the model does no better than predicting the mean.
+    \item \textit{\textbf{MedAE}:} Median of absolute errors. It is insensitive to outliers and reflects the error on a typical job.
+    \item \textit{\textbf{Mean Absolute Percentage Error (MAPE)}:} Average of absolute percentage errors, reported for completeness. MAPE expresses error relative to the true value, which makes it unstable on this workload: job runtimes span from seconds to days, so the shortest jobs dominate the average and the metric reaches values in the thousands of percent even for the best models. It is also asymmetric, penalizing over-prediction without bound while capping under-prediction at 100\%. MAE and MedAE are therefore used as the primary accuracy metrics throughout this thesis, and MAPE is never used to rank models.
+    \item \textit{\textbf{Spearman rank correlation ($\rho$)}:} Correlation between the ranks of the predicted and the actual runtimes over the test set. It ignores the size of the errors and measures only how well the model orders jobs, which is what an SJF scheduler uses. A value of 1 means a perfect ordering. It is reported in Section~\ref{sec:rankcorr}.
+\end{itemize}
+
+\subsection{Feature Importance Analysis}
+
+Feature importance is read from each library's default measure. Random Forest uses MDI, XGBoost uses the mean gain per split, and LightGBM uses split count. Rankings are therefore compared within a model, not across models.
+
+\subsection{Hyperparameter Tuning}
+
+A three-stage protocol tunes the tree-based models. First, a randomized search over 20 configurations samples parameters such as the tree depth, the number of estimators and the regularization terms. Next, a narrow grid search occurs within a defined region of interest. Finally, the model is refit with the selected parameters. DL models follow the same three stages. A randomized search over 10 configurations changes the number of layers, the number of hidden units per layer, the number of filters, the learning rate and the batch size, a narrow grid search then varies the selected values, and the model is refit with the result. All selection uses the validation set. The test set is used once, after the model is final.
+
+The two families are therefore not tuned under identical conditions. Random Forest and XGBoost minimize squared error, LightGBM minimizes absolute error, and the DL models minimize squared error on a scaled target. Tree-based models are selected on MAE and DL models on validation RMSE, the validation schemes differ, and the search budgets are 20 and 10 configurations. The comparison is controlled for the data, the split and the test protocol, which are identical, but not for the training objective or the search budget. Differences between the two families therefore cannot be attributed to architecture alone.
+
+There are two main reasons why we utilize a three-stage protocol when searching for the ideal parameters to train our tree-based models. First, their hyperparameter spaces are extremely large and non-convex. Second, performing a naive exhaustive grid search over every possible combination of learning rate, maximum allowed tree depth, and regularization penalty is computationally infeasible. Therefore, instead of attempting to exhaustively search the entire parameter space, we first perform a randomized search over the space to find potential areas of good performance. We then utilize a small grid search around those locations to isolate the optimal parameterization. This hybrid search approach dramatically lowers the overall amount of time it takes to select an optimal model while still covering the promising regions of the search space.
+
+When developing our DL architectures, there are several different ways we could tune the structure of the network. However, given the sparseness of our One-Hot encoding of our feature vector and the propensity of neural networks to fit sparse datasets rather than finding generalizable patterns in sequential data, we had to heavily prioritize regularization. The primary focus was placed on structural regularization, such as determining how many hidden units should be present in the network. The dropout rate was sampled from 0.2 and 0.3 in the randomized stage. The grid stage and the final refit use the fixed value 0.2. In addition to selecting proper values for these parameters, we chose to use the Adam optimizer to enable efficient exploration of the complex loss surface. Lastly, we utilized early stopping by observing the validation loss as training progressed. If the validation error stopped improving over a predetermined number of iterations, we would stop training and restore the model's weights from the epoch with the lowest validation error. This ensured that our final hyperparameters represented a balanced trade-off between model complexity and the ability to generalize well. To ensure full reproducibility of the reported results, all tree-based models and DL training pipelines use a fixed random seed (\texttt{random\_state=42}).
+
+\begin{landscape}
+\begin{table}[!tbp]
+\centering
+\caption[Hyperparameter configuration]{Hyperparameter configuration of all models after tuning.}
+\label{tab:hyperparams}
+\footnotesize
+\begin{tabular}{cll l p{9.4cm}}
+\hline
+\textbf{Exp} & \textbf{Model} & \textbf{Feature Set} & \textbf{Input Framing} & \textbf{Key Hyperparameters} \\ 
+\hline
+\multirow{3}{*}{A} & Random Forest & \multirow{3}{*}{Numeric only} & \multirow{3}{*}{Independent rows} & n\_estimators=150, max\_depth=20, max\_features=0.7, max\_samples=0.8 \\ 
+                   & XGBoost       & & & n\_estimators=400, lr=0.025, max\_depth=15, subsample=0.8 \\ 
+                   & LightGBM      & & & n\_estimators=1200, lr=0.075, num\_leaves=36, max\_depth=10 \\ 
+\hline
+\multirow{4}{*}{B} & Random Forest & \multirow{4}{*}{Numeric + Categorical} & \multirow{4}{*}{Independent rows} & n\_estimators=150, max\_depth=20, max\_features=0.7, max\_samples=0.8, min\_samples\_leaf=3 \\ 
+                   & XGBoost       & & & n\_estimators=1000, lr=0.075, max\_depth=15, reg\_lambda=0.1 \\ 
+                   & LightGBM (Native) & & & n\_estimators=1700, lr=0.03, num\_leaves=73, max\_depth=10 \\ 
+                   & LightGBM (One-Hot)& & & n\_estimators=1200, lr=0.075, num\_leaves=36, max\_depth=10 \\ 
+\hline
+\multirow{3}{*}{C} & CNN    & \multirow{3}{*}{Numeric only} & \multirow{3}{*}{Independent rows ($w=1$)} & filters=138, kernel=1, lr=0.0075, batch=824 \\ 
+                   & LSTM   & & & hidden=266, layers=2, lr=0.0005, batch=512 \\ 
+                   & CNN-LSTM & & & filters=128, kernel=1, lstm\_hidden=256, layers=2, lr=0.001, batch=246 \\ 
+\hline
+\multirow{3}{*}{D} & CNN    & \multirow{3}{*}{Numeric + Categorical} & \multirow{3}{*}{Independent rows ($w=1$)} & filters=246, kernel=1, lr=0.004, batch=824 \\ 
+                   & LSTM   & & & hidden=256, layers=2, lr=0.0005, batch=246 \\ 
+                   & CNN-LSTM & & & filters=128, kernel=1, lstm\_hidden=128, layers=2, lr=0.0012, batch=612 \\ 
+\hline
+\multirow{3}{*}{E} & CNN    & \multirow{3}{*}{Numeric only} & \multirow{3}{*}{Sliding window ($w=10$)} & filters=256, kernel=3, lr=0.0008, batch=246 \\ 
+                   & LSTM   & & & hidden=138, layers=2, lr=0.0075, batch=246 \\ 
+                   & CNN-LSTM & & & filters=246, kernel=3, lstm\_hidden=256, layers=2, lr=0.0005, batch=612 \\ 
+\hline
+\multirow{3}{*}{F} & CNN    & \multirow{3}{*}{Numeric + Categorical} & \multirow{3}{*}{Sliding window ($w=10$)} & filters=118, kernel=3, lr=0.0075, batch=256 \\ 
+                   & LSTM   & & & hidden=138, layers=2, lr=0.005, batch=256 \\ 
+                   & CNN-LSTM & & & filters=138, kernel=3, lstm\_hidden=256, layers=2, lr=0.0015, batch=266 \\ 
+\hline
+\end{tabular}
+\end{table}
+\end{landscape}

@@ -1,0 +1,550 @@
+\chapter{Results and Discussion}\label{chp:results}
+
+This chapter describes and evaluates the experimental results of this thesis. The prediction accuracy of all models is presented in Section~\ref{sec:predresults}. Section~\ref{sec:featimp} provides an analysis of feature importance. The scheduling simulation outcomes are presented in Section~\ref{sec:schedresults}, and Section~\ref{sec:discussion} provides a discussion of the key findings in the context of the research questions. For reproducibility purposes, the source code and framework that produced these results can be found on GitHub~\cite{celebi_github}.
+
+\Needspace*{5\baselineskip}
+\section{Prediction Model Performance}
+\label{sec:predresults}
+
+In order to provide a progressive ablation design for the experiments, six experiments (A to F) were carried out. In experiments A and B, classical tree-based ensemble methods (Random Forest, XGBoost, and LightGBM) were evaluated using both numeric-only and categorical-augmented feature sets. In experiments C to F, three DL architectures (CNN, LSTM, and CNN-LSTM hybrid) were evaluated under static framing and under sequential framing with a sliding window, as well as with and without categorical features. Table~\ref{tab:predresults} reports the performance of all 18 models on the held-out test set. All metrics reported are calculated based upon the original runtime scale.
+
+Figure~\ref{fig:model-comparison} displays a comparison of the performance of each model. The left-hand side illustrates Test MAE, where a lower value represents better results. The right-hand side represents Test R\textsuperscript{2}, where a higher value represents better results. By far the greatest improvement in results from Experiment A to B was driven by the addition of categorical encoding. Results from Experiment B, based on tree-based models, gave the highest R\textsuperscript{2} values of the study and the lowest MAE. The margin is not uniform, since the numeric CNN of Experiment C reached a lower MAE than the One-Hot XGBoost and Random Forest models of Experiment B. DL models were limited to an R\textsuperscript{2} $\approx$ 0. Five of the six sequence-based models from Experiments E and F yielded negative R\textsuperscript{2} values, which indicate their predictions were worse than a simple mean baseline. The exception was the CNN with categorical sequence inputs, which reached an R\textsuperscript{2} of 0.04. Therefore, it can be concluded that the ``categorical boost'' was produced by the inclusion of important feature types such as user identity and GPU type. The results indicate that tree-based models capture the relationships in this workload better than the DL models tested.
+
+\begin{table}[tbp]
+\centering
+\caption[Test set prediction performance]{Test set prediction performance of all 18 models across the six experiments. Experiments A and B are tree-based ML, C and D are static DL, and E and F are temporal DL. Bold indicates the best result per metric.}
+\label{tab:predresults}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrr}
+\hline
+\textbf{Exp} & \textbf{Model} & \textbf{MAE (s)} & \textbf{MedAE (s)} & \textbf{RMSE (s)} & \textbf{MAPE (\%)} & \textbf{R\textsuperscript{2}} \\ 
+\hline
+A & LightGBM (Numeric)                 & 7{,}631 & 3{,}985 & 15{,}884 & 3{,}053 & $-$0.04 \\ 
+A & XGBoost (Numeric)                  & 8{,}314 & 5{,}305 & 15{,}792 & 4{,}015 & $-$0.03 \\ 
+A & Random Forest (Numeric)            & 16{,}969 & 15{,}597 & 21{,}532 & 12{,}210 & $-$0.91 \\ 
+\hline
+B & \textbf{LightGBM (Native Categorical)} & \textbf{6{,}352} & 3{,}005 & \textbf{13{,}958} & 2{,}122 & \textbf{0.20} \\ 
+B & XGBoost (One-Hot)                  & 6{,}909 & 3{,}128 & 14{,}443 & 2{,}631 & 0.14 \\ 
+B & Random Forest (One-Hot)            & 7{,}087 & \textbf{2{,}366} & 15{,}168 & 3{,}090 & 0.05 \\ 
+\hline
+C & CNN (Numeric)                      & 6{,}454 & 3{,}166 & 15{,}715 & \textbf{1{,}860} & $-$0.02 \\ 
+C & CNN-LSTM Hybrid (Numeric)          & 7{,}020 & 4{,}359 & 15{,}400 & 2{,}870 & 0.02 \\ 
+C & LSTM (Numeric)                     & 8{,}184 & 6{,}442 & 15{,}562 & 4{,}216 & 0.00 \\ 
+\hline
+D & CNN-LSTM Hybrid (One-Hot)          & 6{,}618 & 3{,}607 & 14{,}702 & 2{,}230 & 0.11 \\ 
+D & CNN (One-Hot)                      & 6{,}959 & 3{,}758 & 15{,}018 & 2{,}461 & 0.07 \\ 
+D & LSTM (One-Hot)                     & 7{,}182 & 3{,}945 & 15{,}403 & 2{,}051 & 0.02 \\ 
+\hline
+E & LSTM (Numeric Sequence)            & 6{,}923 & 4{,}379 & 15{,}627 & 2{,}764 & $-$0.01 \\ 
+E & CNN (Numeric Sequence)             & 8{,}512 & 6{,}624 & 15{,}712 & 4{,}520 & $-$0.02 \\ 
+E & CNN-LSTM (Numeric Sequence)        & 8{,}907 & 7{,}269 & 15{,}723 & 4{,}907 & $-$0.02 \\ 
+\hline
+F & CNN (Categorical Sequence)         & 6{,}704 & 3{,}794 & 15{,}285 & 2{,}523 & 0.04 \\ 
+F & CNN-LSTM (Categorical Sequence)    & 10{,}212 & 9{,}693 & 16{,}083 & 6{,}112 & $-$0.07 \\ 
+F & LSTM (Categorical Sequence)        & 13{,}169 & 13{,}582 & 17{,}562 & 8{,}566 & $-$0.27 \\ 
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/nb04-fig01-model-comparison.png}
+\caption[Comparative performance of all models]{Test MAE and R\textsuperscript{2} of all models across Experiments A to F. The figure also includes LightGBM (One-Hot) from Experiment B, which is not carried into the simulation.}
+\label{fig:model-comparison}
+\end{figure}
+
+\subsection{Traditional Machine Learning Model Results}
+
+LightGBM with native categorical handling (Experiment B) had the highest predictive accuracy out of all of the models tested, with an MAE of 6{,}352\,s, an RMSE of 13{,}958\,s, and an R\textsuperscript{2} of 0.20. XGBoost (One-Hot) and Random Forest (One-Hot) followed with MAE values of 6{,}909\,s and 7{,}087\,s. Adding categorical variables in Experiment B lowered the best MAE from 7{,}631\,s in Experiment A to 6{,}352\,s and raised the best R\textsuperscript{2} from $-$0.03 to 0.20. This indicates that both \texttt{gpu\_type} and \texttt{user} identity are significant predictors of runtime. Random Forest with numeric features alone reached an MAE of 16{,}969\,s and a negative R\textsuperscript{2}, a failure that the residual analysis in Figure~\ref{fig:residuals} traces to the absolute arrival-time feature.
+
+With an R\textsuperscript{2} score of 0.20 for the best model, the features account for one fifth of the runtime variance. This is a modest share, but the workload distribution has very large variability and long tails~\cite{weng2022mlaas}, and Section~\ref{sec:rankcorr} shows that point accuracy is a weak predictor of scheduling gain.
+
+\subsection{Deep Learning Model Results}
+
+DL architectures (LSTM, 1D-CNN, CNN-LSTM) performed less well than the best tree-based models, but the gap is narrow. The results of the DL architectures across Experiments C to F are shown in Figure~\ref{fig:dl-comparison}. None of the DL architectures achieved a lower MAE than the best tree-based model, LightGBM with native categorical handling at 6{,}352\,s, but the best DL model, CNN with numeric features at 6{,}454\,s, came within 102\,s of it and ahead of XGBoost and Random Forest. In general, time-series-based DL architectures (Experiments E and F) performed significantly less well than their static counterparts. Time series may add noise rather than signal to the training process for this workload as evidenced by the poor performance. Temporal sequencing lowered the MAE for the numeric LSTM and the categorical CNN and raised it for the other four models, most strongly for the categorical LSTM. Therefore, while feature representation using one-hot encoding is important to improve DL performance, the CNN-LSTM hybrid is the best static categorical model on both MAE and R\textsuperscript{2}. MAPE is not used for this ranking: on a target spanning five orders of magnitude it is dominated by the shortest jobs and would rank a model with negative R\textsuperscript{2} first. Additionally, complex sequential models have been ineffective in extracting short-term temporal relationships relevant to this workload.
+
+In its best configuration (Experiment E, numeric sequence), the LSTM achieved an MAE of 6{,}923\,s and an R\textsuperscript{2} of $-$0.01. Values of R\textsuperscript{2} ranged from $-$0.07 to 0.11 for the 1D-CNN and CNN-LSTM. However, the application of these sequential models to sliding-window input sequences in Experiments E and F resulted in negative values of R\textsuperscript{2} in five of the six configurations. A flat prediction of the mean has therefore outperformed those five models. A plausible explanation is that sequential models add value when the target variable exhibits temporal autocorrelation~\cite{hyndman2021fpp}. The tested sliding-window configurations did not consistently improve prediction on this workload. This result alone does not establish that job runtime lacks temporal autocorrelation, since no lagged autocorrelation analysis was carried out.
+
+Therefore, the fact that no neural architecture surpassed the best tree-based model on this workload highlights the difficulties in applying DL techniques to highly skewed, heterogeneous tabular data. For example, unlike image or text data where DL is very good at identifying hierarchically related features, cluster workload trace data is comprised of independent, irregular features with different scales. The DL models were trained with MSE on min-max scaled targets. Squared-error loss gives large residuals a large influence on the gradient, and heavy-tailed runtimes produce many such residuals, but the experiments reported here do not isolate the cause of the DL models' weaker performance. Conversely, decision trees isolate outliers by recursively dividing the feature space and thus making them much more resilient to extreme execution times associated with ``elephants''. Also, as mentioned earlier, the high dimensionality caused by the use of One-Hot encoding for the categorical user and GPU-type columns results in a very sparse input matrix. Although XGBoost natively handles sparseness during the search for optimal splits in a decision tree due to its sparsity-aware algorithms, feed-forward layers used in the DL architectures suffer from inefficient weight updates and increased sensitivity to overfitting due to their denser structure. Therefore, these structural shortcomings explain why none of the DL architectures were able to outperform the best tree-based model, and why several of them did not perform better than a naive baseline.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/nb04-fig05-dl-comparison.png}
+\caption[Deep learning model performance]{Test MAE of the deep learning models in Experiments C to F.}
+\label{fig:dl-comparison}
+\end{figure}
+
+\Needspace*{5\baselineskip}
+\section{Feature Importance Analysis}
+\label{sec:featimp}
+
+Figure~\ref{fig:feature-importance} provides the feature rankings of the three Experiment A tree-based models. Each library's default measure is used: MDI for Random Forest, mean gain per split for XGBoost, and split count for LightGBM. Random Forest and LightGBM rank \texttt{active\_job\_count} among their top three features, which supports the inclusion of a nominal-window workload proxy within the feature set. XGBoost ranks it eighth of nine and relies instead on the resource request features. It is also interesting to see how each model assigns relative weightings to the various resource request parameters, such as \texttt{gpu\_demand}, to predict job runtimes. Random Forest emphasizes arrival times, XGBoost focuses on resource requests, and LightGBM relies on global metrics regarding system-wide load. Across the three models, arrival time, resource requests and cluster load at submission carry most of the importance. The number of GPUs and the number of CPUs rank first and second for XGBoost, but fifth or lower for Random Forest and LightGBM. Secondary signals provided by temporal features, such as hour of day and day of week, assist in distinguishing diurnal patterns in the workloads.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/nb04-fig02-feature-importance.png}
+\caption[Feature importance for tree-based models]{Feature importance of the nine numeric features in Experiment A. Random Forest uses MDI, XGBoost uses gain, and LightGBM uses split count.}
+\label{fig:feature-importance}
+\end{figure}
+
+Figure~\ref{fig:pred-vs-actual} plots predicted against actual runtime for the three Experiment~A models on the first 3{,}000 test jobs, with the dashed diagonal marking a perfect prediction. The points do not follow the diagonal. All three models compress their predictions toward the middle of the range: jobs shorter than 1{,}000\,s, which make up half of the sample, receive median predictions between 5{,}000\,s and 15{,}000\,s, and every job longer than 50{,}000\,s is underestimated, with predictions no higher than 94{,}000\,s against actual runtimes of up to 282{,}000\,s. Only 12\% to 17\% of the jobs are predicted within 50\% of their actual runtime, which is consistent with the R\textsuperscript{2} values of $-$0.91 to $-$0.03 for these three models in Table~\ref{tab:predresults}. The models therefore order jobs by rough duration class rather than predict exact runtimes, and the ``elephant'' jobs remain the largest source of error, as the residual plots in Figure~\ref{fig:residuals} confirm.
+
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/nb04-fig03-pred-vs-actual.png}
+\caption[Predicted vs. actual job runtimes]{Predicted versus actual job runtime for Random Forest, XGBoost, and LightGBM on the first 3{,}000 test jobs.}
+\label{fig:pred-vs-actual}
+\end{figure}
+
+Figure~\ref{fig:residuals} shows the residual distributions (predicted $-$ actual) for the three Experiment~A tree-based models. XGBoost and LightGBM are centered close to zero. Random Forest overestimates, with a mean residual of 12{,}570\,s. The cause is \texttt{arrival\_sec}, an absolute time stamp that lies beyond the training range for every test job and that Random Forest weights most heavily. Without this feature its test MAE falls from 16{,}969\,s to 7{,}982\,s, while XGBoost and LightGBM are unaffected. The long tails of the residual distribution indicate that all three models have consistently underestimated the longer running jobs (predicted $-$ actual $< 0$) which is expected due to the fact that we are attempting to predict a variable with a heavy-tail using a relatively small number of features. Figure~\ref{fig:pred-vs-actual} also demonstrates this through the large number of jobs with heavy-tails present in its upper right hand portion. The distributions of both XGBoost and LightGBM residuals are tight and peaked demonstrating their ability to make predictions based on the input data for almost every job with great stability and consistency while the extended tails reflect the inherent variability in the runtime of GPUs and the ongoing challenges associated with estimating extreme values of execution time.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth]{figures/nb04-fig04-residuals.png}
+\caption[Residual distributions]{Residuals, predicted minus actual, for Random Forest, XGBoost, and LightGBM.}
+\label{fig:residuals}
+\end{figure}
+
+\Needspace*{5\baselineskip}
+\section{Scheduling Simulation Results}
+\label{sec:schedresults}
+
+Table~\ref{tab:schedresults} shows the mean job waiting time and JCT improvement compared to FIFO scheduling for all scheduler-predictor combinations tested with a DES. To evaluate the scalability and robustness of the predictive models under extreme conditions, the DES runs were conducted at a heavy burst load factor (Load Factor = 0.1) on both the 32-GPU and the 256-GPU heterogeneous clusters. In this ``Flash Crowd'' type of traffic pattern, there will be a significant queue bottleneck and the scheduler's ability to manage queues is severely tested. Models labeled ``One-Hot'' in Table~\ref{tab:predresults} appear as ``Categorical'' below. LightGBM (Native Categorical) appears as SJF-LightGBM (Categorical).
+
+\begin{table}[tbp]
+\centering
+\small
+\caption[Mean job waiting time and JCT improvement]{Mean job waiting time and JCT improvement over FIFO for each policy in the 32-GPU and 256-GPU clusters, sorted by improvement. A checkmark denotes $p<0.05$ in the Wilcoxon test of Table~\ref{tab:wilcoxon} and (fail) denotes $p \ge 0.05$.}
+\label{tab:schedresults}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrr}
+\hline
+\textbf{Policy / Model} & \textbf{Mean Wait (s)} & \textbf{Mean JCT (s)} & \textbf{JCT Improv. (\%)} & \textbf{Significant?} \\ 
+\hline
+\multicolumn{5}{c}{\textbf{Small Cluster (32-GPU) Results}} \\
+\hline
+SJF-Oracle & 86{,}035 & 92{,}064 & 81.59 & \checkmark \\
+SJF-XGBoost (Categorical) & 212{,}722 & 218{,}751 & 56.25 & \checkmark \\
+SJF-LSTM (Categorical) & 217{,}898 & 223{,}928 & 55.21 & \checkmark \\
+SJF-Random Forest (Categorical) & 218{,}787 & 224{,}817 & 55.03 & \checkmark \\
+SJF-LightGBM (Categorical) & 225{,}572 & 231{,}601 & 53.68 & \checkmark \\
+SJF-CNN-LSTM (Categorical) & 226{,}706 & 232{,}736 & 53.45 & \checkmark \\
+SJF-CNN (Categorical) & 247{,}447 & 253{,}477 & 49.30 & \checkmark \\
+SJF-LightGBM (Numeric) & 271{,}686 & 277{,}716 & 44.45 & \checkmark \\
+SJF-CNN-LSTM (Numeric) & 286{,}928 & 292{,}958 & 41.40 & \checkmark \\
+SJF-CNN-LSTM (Categorical Sequence) & 292{,}566 & 298{,}595 & 40.28 & \checkmark \\
+SJF-XGBoost (Numeric) & 316{,}472 & 322{,}502 & 35.49 & \checkmark \\
+SJF-LSTM (Numeric) & 321{,}572 & 327{,}601 & 34.47 & \checkmark \\
+SJF-CNN (Numeric) & 331{,}494 & 337{,}524 & 32.49 & \checkmark \\
+SRF (Heuristic) & 382{,}434 & 388{,}463 & 22.30 & \checkmark \\
+SJF-CNN (Categorical Sequence) & 386{,}035 & 392{,}065 & 21.58 & \checkmark \\
+SJF-CNN-LSTM (Numeric Sequence) & 394{,}538 & 400{,}567 & 19.88 & \checkmark \\
+SJF-LSTM (Categorical Sequence) & 404{,}583 & 410{,}613 & 17.87 & \checkmark \\
+SJF-Random Forest (Numeric) & 457{,}950 & 463{,}980 & 7.20 & \checkmark \\
+FIFO & 493{,}922 & 499{,}951 & 0.00 & --- \\
+SJF-CNN (Numeric Sequence) & 500{,}982 & 507{,}011 & $-$1.41 & (fail) \\
+SJF-LSTM (Numeric Sequence) & 721{,}475 & 727{,}505 & $-$45.52 & (fail) \\
+\hline\hline
+\multicolumn{5}{c}{\textbf{Large Cluster (256-GPU) Results}} \\
+\hline
+SJF-Oracle & 8{,}477 & 14{,}507 & 71.21 & \checkmark \\
+SJF-LSTM (Categorical) & 15{,}508 & 21{,}538 & 57.25 & \checkmark \\
+SJF-CNN-LSTM (Categorical) & 16{,}402 & 22{,}432 & 55.48 & \checkmark \\
+SJF-Random Forest (Categorical) & 17{,}104 & 23{,}134 & 54.09 & \checkmark \\
+SJF-XGBoost (Categorical) & 17{,}190 & 23{,}220 & 53.92 & \checkmark \\
+SJF-LightGBM (Categorical) & 17{,}695 & 23{,}724 & 52.92 & \checkmark \\
+SJF-CNN (Categorical) & 17{,}854 & 23{,}883 & 52.60 & \checkmark \\
+SJF-LightGBM (Numeric) & 20{,}148 & 26{,}177 & 48.05 & \checkmark \\
+SJF-CNN-LSTM (Numeric) & 20{,}407 & 26{,}437 & 47.53 & \checkmark \\
+SJF-LSTM (Numeric) & 21{,}257 & 27{,}287 & 45.85 & \checkmark \\
+SJF-CNN-LSTM (Categorical Sequence) & 24{,}436 & 30{,}465 & 39.54 & \checkmark \\
+SJF-CNN (Numeric) & 24{,}469 & 30{,}499 & 39.47 & \checkmark \\
+SJF-XGBoost (Numeric) & 24{,}512 & 30{,}542 & 39.38 & \checkmark \\
+SJF-CNN-LSTM (Numeric Sequence) & 28{,}948 & 34{,}978 & 30.58 & \checkmark \\
+SRF (Heuristic) & 29{,}425 & 35{,}454 & 29.64 & \checkmark \\
+SJF-LSTM (Categorical Sequence) & 30{,}189 & 36{,}219 & 28.12 & \checkmark \\
+SJF-Random Forest (Numeric) & 38{,}233 & 44{,}263 & 12.15 & \checkmark \\
+SJF-CNN (Categorical Sequence) & 39{,}395 & 45{,}425 & 9.85 & \checkmark \\
+FIFO & 44{,}357 & 50{,}386 & 0.00 & --- \\
+SJF-CNN (Numeric Sequence) & 46{,}426 & 52{,}456 & $-$4.11 & (fail) \\
+SJF-LSTM (Numeric Sequence) & 67{,}237 & 73{,}267 & $-$45.41 & (fail) \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:scheduler-jct} shows the average JCT for all studied policies. The upper part shows the 32-GPU cluster and the lower part the 256-GPU cluster.
+
+In the 32-GPU cluster the queue is the main bottleneck. Here SJF-XGBoost (Categorical) achieved a 56.25\% improvement over FIFO, which is 68.9\% of the gain of the Oracle scheduler. The three static categorical tree models and the static categorical LSTM lie within 2.6 percentage points of each other.
+
+In the lower part of the figure, we see that with 256 GPUs the ranking of the policies changes. As shown above, the best ML-backed SJF scheduling method was SJF-LSTM (Categorical), which achieved a 57.25\% improvement over FIFO, \textbf{80.4\%} of the gain achieved by the Oracle scheduler. In the large cluster, the one-hot user and GPU type inputs allow the LSTM to function as an effective ordinal ranker for scheduling, outperforming tree-based point predictors.
+
+Two of the three numeric sequence models, SJF-CNN (Numeric Sequence) and SJF-LSTM (Numeric Sequence), fall below FIFO in both clusters. Their sliding-window inputs did not yield a useful ordering in these two configurations, and the resulting predictions order the queue worse than arrival time does. A prediction-based policy is therefore only as good as the ranking its model produces. The third model with the same inputs, SJF-CNN-LSTM (Numeric Sequence), still improves on FIFO by 19.88\% and 30.58\%, so the outcome depends on the architecture as well as the inputs.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig01-scheduler-jct-32gpu.png}\\[0.6em]
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig01-scheduler-jct-256gpu.png}
+\caption[Comparative mean JCT]{Mean JCT of all policies. Top: 32-GPU cluster. Bottom: 256-GPU cluster.}
+\label{fig:scheduler-jct}
+\end{figure}
+
+Figure~\ref{fig:improvement-heatmap} shows the improvement over FIFO in mean wait, mean JCT and mean slowdown for each policy, with the 32-GPU cluster in the upper part and the 256-GPU cluster in the lower part. In both clusters the static categorical models form the top tier. For the static models, the gap in JCT improvement between a categorical model and its numeric counterpart is between 9 and 48 percentage points in the 32-GPU cluster and between 5 and 42 points in the 256-GPU cluster. This consistent gap supports including the user and GPU type attributes in the model. The negative cells in the wait and JCT columns mark the same two configurations that fall below FIFO. SJF-Random Forest (Numeric) also falls below FIFO in mean slowdown, by 4.1\% and 0.9\%.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig04-improvement-heatmap-32gpu.png}\\[0.6em]
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig04-improvement-heatmap-256gpu.png}
+\caption[Comparative heatmaps of policy improvement]{Improvement over FIFO in mean wait, mean JCT and mean slowdown for each policy. Top: 32-GPU cluster. Bottom: 256-GPU cluster.}
+\label{fig:improvement-heatmap}
+\end{figure}
+
+
+Figures~\ref{fig:wait-cdf} and~\ref{fig:slowdown-box} show the overall distribution of wait times and slowdown. Tail behavior of the distributions under the heavy burst load can be observed on both wait time and slowdown dimensions. Figure~\ref{fig:wait-cdf} shows the CDF of job wait times. In the lower part of Figure~\ref{fig:wait-cdf}, SJF-LSTM (Categorical) schedules about 25\% of jobs without waiting, against about 40\% for the Oracle, while the FIFO method schedules about 90\% of all jobs behind a wall of $10^3$\,s due to extreme HoL blocking from the large elephant jobs.
+
+Figure~\ref{fig:slowdown-box} presents the distribution of slowdown per job, that is, turnaround time divided by intrinsic runtime, and represents a major scaling advantage for categorical models. Median slowdowns of categorical models are of the order of 100 in the 32-GPU cluster (top). In the 256-GPU cluster (bottom), they fall to between about 2 and 5. Thus, these results show that the categorical schedulers use the resources of a large cluster to protect ``mice'', the small and short jobs, from ``elephants'', the large and long jobs. The simulator does not record which user submitted each job during a run, so fairness between users and the risk of starvation were not measured and remain open.
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig02-wait-cdf-32gpu.png}\\[0.6em]
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig02-wait-cdf-256gpu.png}
+\caption[Comparative CDF of job waiting times]{Cumulative distribution of job waiting time under each policy. Top: 32-GPU cluster. Bottom: 256-GPU cluster.}
+\label{fig:wait-cdf}
+\end{figure}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig03-slowdown-box-32gpu.png}\\[0.6em]
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig03-slowdown-box-256gpu.png}
+\caption[Comparative job slowdown distribution]{Job slowdown distribution under each policy. Top: 32-GPU cluster. Bottom: 256-GPU cluster.}
+\label{fig:slowdown-box}
+\end{figure}
+
+\subsection{SJF-Pred vs. Baselines}
+
+In the 256-GPU cluster, SJF-Pred with LSTM (Categorical) has a mean job waiting time of 15{,}508\,s. Its mean JCT of 21{,}538\,s is \textbf{57.25\%} below FIFO, whose mean waiting time is 44{,}357\,s and mean JCT 50{,}386\,s, and \textbf{39.3\%} below SRF, whose mean JCT is 35{,}454\,s. In particular, the improvement over SRF is notable because SRF utilizes resource size to make scheduling decisions. Therefore, the additional improvement of SJF-LSTM indicates that knowledge about how long a job will take to complete provides an additional source of value beyond the use of resource requirements by the scheduler.
+
+The SJF-Oracle model uses the true runtime of each job as an ideal oracle, which is equivalent to predicting the runtime of each job perfectly. For the 256-GPU cluster it achieved a mean waiting time of 8{,}477\,s and a mean JCT of 14{,}507\,s, \textbf{a 71.21\% improvement} in mean JCT over FIFO. Similarly, the SJF-Oracle model for the 32-GPU cluster achieved an \textbf{81.59\% improvement} over FIFO. Therefore, the difference between our best ML models and the SJF-Oracle quantifies the observed gap to the perfect-runtime SJF reference.
+
+\subsection{Statistical Significance}
+
+Table~\ref{tab:wilcoxon} contains the results of Wilcoxon signed-rank tests comparing the JCT distributions for all policies with respect to FIFO in both clusters. Each of the static categorical-ML policies obtained $p<0.001$, indicating that they are significantly better than traditional ordering of arrivals. Two of the three numeric sequence models, SJF-CNN (Numeric Sequence) and SJF-LSTM (Numeric Sequence), did not reach significance under the one-sided alternative that the policy improves on FIFO. The test result alone does not establish that they are worse. Table~\ref{tab:schedresults} shows that their mean JCT is in fact higher than that of FIFO. Five of the six static numeric models improve on SRF in both clusters, so the sliding-window numeric inputs, rather than the absence of categorical features, prevent these two models from producing a usable ranking.
+
+Each test pairs the two policies on \texttt{job\_id}, so the same job under FIFO and under the policy forms one pair, and all 16{,}437 jobs enter every test. The alternative is one-sided in the direction of improvement over FIFO, and pairs with a difference of exactly zero are discarded by the default handling of the test. One assumption is not met by construction. Jobs share a single queue, so the waiting time of one job depends on the placement of the others, and the paired differences are therefore not independent. The reported $p$ values should be read as a consistency check on the direction and size of the shift rather than as an exact error rate.
+
+\begin{table}[tbp]
+\centering
+\small
+\caption[Wilcoxon signed-rank test results]{Wilcoxon signed-rank test of each policy against FIFO in both clusters. The label (fail) denotes $p \ge 0.05$.}
+\label{tab:wilcoxon}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrl}
+\hline
+\textbf{Policy} & \textbf{Mean JCT (s)} & \textbf{JCT vs FIFO (s)} & \textbf{Wilcoxon W} & \textbf{p-value} & \textbf{Significant?} \\ 
+\hline
+\multicolumn{6}{c}{\textbf{Small Cluster (32-GPU) Results}} \\
+\hline
+SJF-Oracle & 92{,}064 & $+$407{,}887 & 126{,}446{,}092 & $<0.001$ & \checkmark \\
+SJF-XGBoost (Categorical) & 218{,}751 & $+$281{,}200 & 111{,}755{,}548 & $<0.001$ & \checkmark \\
+SJF-LSTM (Categorical) & 223{,}928 & $+$276{,}023 & 114{,}685{,}265 & $<0.001$ & \checkmark \\
+SJF-Random Forest (Categorical) & 224{,}817 & $+$275{,}134 & 109{,}693{,}288 & $<0.001$ & \checkmark \\
+SJF-LightGBM (Categorical) & 231{,}601 & $+$268{,}350 & 111{,}251{,}658 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Categorical) & 232{,}736 & $+$267{,}215 & 111{,}567{,}891 & $<0.001$ & \checkmark \\
+SJF-CNN (Categorical) & 253{,}477 & $+$246{,}475 & 110{,}683{,}678 & $<0.001$ & \checkmark \\
+SJF-LightGBM (Numeric) & 277{,}716 & $+$222{,}235 & 101{,}768{,}732 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Numeric) & 292{,}958 & $+$206{,}993 & 100{,}161{,}872 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Categorical Sequence) & 298{,}595 & $+$201{,}356 & 103{,}551{,}176 & $<0.001$ & \checkmark \\
+SJF-XGBoost (Numeric) & 322{,}502 & $+$177{,}449 & 95{,}519{,}342 & $<0.001$ & \checkmark \\
+SJF-LSTM (Numeric) & 327{,}601 & $+$172{,}350 & 89{,}187{,}452 & $<0.001$ & \checkmark \\
+SJF-CNN (Numeric) & 337{,}524 & $+$162{,}428 & 94{,}262{,}564 & $<0.001$ & \checkmark \\
+SRF (Heuristic) & 388{,}463 & $+$111{,}488 & 90{,}538{,}832 & $<0.001$ & \checkmark \\
+SJF-CNN (Categorical Sequence) & 392{,}065 & $+$107{,}886 & 84{,}771{,}220 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Numeric Sequence) & 400{,}567 & $+$99{,}384 & 93{,}657{,}956 & $<0.001$ & \checkmark \\
+SJF-LSTM (Categorical Sequence) & 410{,}613 & $+$89{,}338 & 79{,}879{,}710 & $<0.001$ & \checkmark \\
+SJF-Random Forest (Numeric) & 463{,}980 & $+$35{,}972 & 74{,}176{,}823 & $<0.001$ & \checkmark \\
+SJF-CNN (Numeric Sequence) & 507{,}011 & $-$7{,}060 & 65{,}158{,}918 & 0.986 & (fail) \\
+SJF-LSTM (Numeric Sequence) & 727{,}505 & $-$227{,}554 & 21{,}947{,}975 & 1.000 & (fail) \\
+\hline\hline
+\multicolumn{6}{c}{\textbf{Large Cluster (256-GPU) Results}} \\
+\hline
+SJF-Oracle & 14{,}507 & $+$35{,}880 & 99{,}810{,}541 & $<0.001$ & \checkmark \\
+SJF-LSTM (Categorical) & 21{,}538 & $+$28{,}849 & 93{,}407{,}090 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Categorical) & 22{,}432 & $+$27{,}955 & 91{,}900{,}118 & $<0.001$ & \checkmark \\
+SJF-Random Forest (Categorical) & 23{,}134 & $+$27{,}253 & 87{,}990{,}846 & $<0.001$ & \checkmark \\
+SJF-XGBoost (Categorical) & 23{,}220 & $+$27{,}167 & 89{,}035{,}995 & $<0.001$ & \checkmark \\
+SJF-LightGBM (Categorical) & 23{,}724 & $+$26{,}662 & 89{,}579{,}097 & $<0.001$ & \checkmark \\
+SJF-CNN (Categorical) & 23{,}883 & $+$26{,}503 & 91{,}115{,}206 & $<0.001$ & \checkmark \\
+SJF-LightGBM (Numeric) & 26{,}177 & $+$24{,}209 & 84{,}965{,}154 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Numeric) & 26{,}437 & $+$23{,}950 & 85{,}493{,}376 & $<0.001$ & \checkmark \\
+SJF-LSTM (Numeric) & 27{,}287 & $+$23{,}100 & 80{,}176{,}987 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Categorical Sequence) & 30{,}465 & $+$19{,}921 & 82{,}065{,}979 & $<0.001$ & \checkmark \\
+SJF-CNN (Numeric) & 30{,}499 & $+$19{,}887 & 81{,}107{,}120 & $<0.001$ & \checkmark \\
+SJF-XGBoost (Numeric) & 30{,}542 & $+$19{,}844 & 79{,}886{,}762 & $<0.001$ & \checkmark \\
+SJF-CNN-LSTM (Numeric Sequence) & 34{,}978 & $+$15{,}408 & 81{,}941{,}339 & $<0.001$ & \checkmark \\
+SRF (Heuristic) & 35{,}454 & $+$14{,}932 & 74{,}621{,}489 & $<0.001$ & \checkmark \\
+SJF-LSTM (Categorical Sequence) & 36{,}219 & $+$14{,}167 & 73{,}135{,}864 & $<0.001$ & \checkmark \\
+SJF-Random Forest (Numeric) & 44{,}263 & $+$6{,}124 & 62{,}323{,}790 & $<0.001$ & \checkmark \\
+SJF-CNN (Categorical Sequence) & 45{,}425 & $+$4{,}961 & 62{,}576{,}927 & $<0.001$ & \checkmark \\
+SJF-CNN (Numeric Sequence) & 52{,}456 & $-$2{,}069 & 51{,}614{,}785 & 1.000 & (fail) \\
+SJF-LSTM (Numeric Sequence) & 73{,}267 & $-$22{,}880 & 20{,}601{,}386 & 1.000 & (fail) \\
+\hline\end{tabular}%
+}
+\end{table}
+
+\subsection{Tail-Latency Analysis}
+
+Mean JCT captures the typical behavior of a system. However, tail latencies have equal importance in practice. Table~\ref{tab:waitpercentile} and Figure~\ref{fig:wait-percentile} provide percentile data (P50 to P99) on waiting times for all policies. In the 256-GPU cluster, SJF-Random Forest (Categorical) has the lowest median waiting time among the prediction-based policies (1{,}001\,s), and SJF-LSTM (Categorical) has the lowest P95 (62{,}515\,s), although at P99 and at the maximum it is not the lowest. The Oracle is lower at the median, P75, P90 and P95, while at P99 several policies fall below it. The low P95 of SJF-LSTM (Categorical) is consistent with its lowest mean JCT in this cluster. On the other hand, the FIFO policy had the largest P95 waiting time in this cluster, 123{,}407\,s.
+
+\begin{table}[tbp]
+\centering
+\small
+\caption[Job waiting time percentiles]{Job waiting time percentiles in seconds for all policies in both clusters. Lower is better.}
+\label{tab:waitpercentile}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\hline
+\textbf{Policy} & \textbf{Median (s)} & \textbf{P75 (s)} & \textbf{P90 (s)} & \textbf{P95 (s)} & \textbf{P99 (s)} & \textbf{Max (s)} \\ 
+\hline
+\multicolumn{7}{c}{\textbf{Small Cluster (32-GPU) Results}} \\
+\hline
+SJF-Oracle & 11{,}564 & 83{,}285 & 290{,}603 & 489{,}044 & 828{,}127 & 1{,}145{,}558 \\
+SJF-LSTM (Categorical) & 142{,}622 & 350{,}613 & 581{,}468 & 678{,}449 & 808{,}595 & 1{,}197{,}834 \\
+SJF-CNN (Categorical) & 180{,}310 & 360{,}057 & 615{,}669 & 679{,}678 & 829{,}612 & 1{,}138{,}741 \\
+SJF-XGBoost (Categorical) & 112{,}081 & 354{,}395 & 590{,}842 & 681{,}254 & 851{,}931 & 1{,}100{,}546 \\
+SJF-LightGBM (Categorical) & 159{,}172 & 375{,}388 & 552{,}927 & 688{,}783 & 821{,}880 & 1{,}186{,}377 \\
+SJF-CNN-LSTM (Categorical) & 147{,}557 & 359{,}370 & 580{,}234 & 716{,}525 & 879{,}630 & 1{,}114{,}775 \\
+SJF-Random Forest (Categorical) & 85{,}048 & 404{,}969 & 692{,}366 & 754{,}865 & 821{,}899 & 1{,}181{,}770 \\
+SJF-LightGBM (Numeric) & 205{,}844 & 419{,}567 & 683{,}714 & 763{,}335 & 887{,}654 & 1{,}135{,}939 \\
+SJF-CNN-LSTM (Numeric) & 233{,}943 & 459{,}061 & 696{,}918 & 767{,}102 & 866{,}048 & 1{,}171{,}046 \\
+SJF-XGBoost (Numeric) & 264{,}003 & 495{,}017 & 690{,}620 & 773{,}705 & 854{,}804 & 1{,}196{,}031 \\
+SJF-CNN-LSTM (Categorical Sequence) & 224{,}672 & 485{,}268 & 635{,}315 & 787{,}676 & 991{,}794 & 1{,}046{,}449 \\
+SJF-LSTM (Numeric) & 278{,}023 & 489{,}452 & 726{,}606 & 793{,}386 & 856{,}695 & 1{,}174{,}876 \\
+SJF-Random Forest (Numeric) & 467{,}032 & 622{,}306 & 736{,}957 & 802{,}139 & 853{,}869 & 1{,}098{,}243 \\
+SJF-CNN (Numeric) & 265{,}605 & 525{,}396 & 722{,}048 & 812{,}281 & 855{,}848 & 1{,}039{,}791 \\
+SRF (Heuristic) & 360{,}433 & 556{,}255 & 738{,}125 & 839{,}658 & 869{,}329 & 1{,}108{,}012 \\
+SJF-CNN-LSTM (Numeric Sequence) & 407{,}183 & 582{,}173 & 756{,}817 & 841{,}176 & 873{,}946 & 1{,}108{,}110 \\
+SJF-LSTM (Categorical Sequence) & 360{,}673 & 667{,}216 & 821{,}022 & 872{,}060 & 910{,}950 & 1{,}211{,}898 \\
+SJF-CNN (Categorical Sequence) & 337{,}836 & 588{,}937 & 760{,}511 & 884{,}050 & 1{,}013{,}840 & 1{,}047{,}704 \\
+SJF-CNN (Numeric Sequence) & 513{,}257 & 803{,}480 & 936{,}160 & 1{,}001{,}781 & 1{,}048{,}815 & 1{,}087{,}432 \\
+FIFO & 391{,}228 & 745{,}464 & 1{,}036{,}246 & 1{,}096{,}094 & 1{,}160{,}862 & 1{,}172{,}064 \\
+SJF-LSTM (Numeric Sequence) & 726{,}635 & 973{,}732 & 1{,}090{,}615 & 1{,}126{,}120 & 1{,}161{,}407 & 1{,}168{,}604 \\
+\hline\hline
+\multicolumn{7}{c}{\textbf{Large Cluster (256-GPU) Results}} \\
+\hline
+SJF-Oracle & 17 & 5{,}583 & 27{,}506 & 44{,}555 & 101{,}790 & 147{,}275 \\
+SJF-LSTM (Categorical) & 3{,}538 & 24{,}699 & 53{,}184 & 62{,}515 & 76{,}435 & 156{,}062 \\
+SJF-XGBoost (Categorical) & 1{,}644 & 29{,}496 & 56{,}960 & 63{,}809 & 100{,}522 & 143{,}750 \\
+SJF-CNN (Categorical) & 11{,}676 & 27{,}057 & 55{,}457 & 64{,}549 & 75{,}861 & 149{,}699 \\
+SJF-LightGBM (Categorical) & 2{,}165 & 31{,}086 & 52{,}573 & 66{,}120 & 75{,}063 & 137{,}460 \\
+SJF-CNN-LSTM (Categorical) & 3{,}157 & 25{,}267 & 53{,}389 & 67{,}235 & 77{,}593 & 149{,}437 \\
+SJF-Random Forest (Categorical) & 1{,}001 & 33{,}048 & 62{,}646 & 70{,}576 & 73{,}461 & 138{,}497 \\
+SJF-Random Forest (Numeric) & 41{,}649 & 55{,}326 & 66{,}814 & 70{,}931 & 80{,}026 & 140{,}823 \\
+SJF-XGBoost (Numeric) & 14{,}738 & 47{,}152 & 65{,}596 & 76{,}043 & 84{,}682 & 141{,}106 \\
+SJF-LSTM (Numeric) & 8{,}285 & 37{,}412 & 61{,}938 & 76{,}265 & 88{,}712 & 144{,}339 \\
+SJF-LightGBM (Numeric) & 7{,}698 & 26{,}874 & 66{,}275 & 76{,}379 & 103{,}915 & 174{,}526 \\
+SRF (Heuristic) & 16{,}405 & 53{,}559 & 61{,}718 & 76{,}548 & 87{,}028 & 144{,}956 \\
+SJF-CNN (Numeric) & 15{,}081 & 43{,}843 & 66{,}400 & 76{,}843 & 82{,}226 & 122{,}693 \\
+SJF-CNN-LSTM (Numeric Sequence) & 24{,}154 & 47{,}113 & 65{,}209 & 77{,}226 & 85{,}361 & 126{,}020 \\
+SJF-CNN-LSTM (Numeric) & 6{,}377 & 35{,}271 & 69{,}240 & 77{,}246 & 85{,}644 & 150{,}697 \\
+SJF-LSTM (Categorical Sequence) & 19{,}974 & 56{,}308 & 79{,}505 & 86{,}986 & 95{,}148 & 128{,}929 \\
+SJF-CNN-LSTM (Categorical Sequence) & 11{,}518 & 39{,}932 & 58{,}960 & 112{,}012 & 135{,}912 & 137{,}052 \\
+SJF-CNN (Categorical Sequence) & 21{,}764 & 67{,}890 & 102{,}919 & 115{,}913 & 148{,}274 & 153{,}859 \\
+SJF-LSTM (Numeric Sequence) & 74{,}734 & 99{,}356 & 112{,}053 & 116{,}380 & 119{,}713 & 121{,}303 \\
+SJF-CNN (Numeric Sequence) & 42{,}367 & 77{,}157 & 103{,}326 & 120{,}566 & 127{,}638 & 133{,}336 \\
+FIFO & 27{,}902 & 69{,}707 & 102{,}425 & 123{,}407 & 124{,}024 & 124{,}463 \\
+\hline
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[tbp]
+\centering
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig05-wait-percentile-32gpu.png}\\[0.6em]
+\includegraphics[width=\textwidth,height=0.42\textheight,keepaspectratio]{figures/nb05-fig05-wait-percentile-256gpu.png}
+\caption[Median and P95 wait time by policy]{Median and P95 waiting time per policy, log scale. Top: 32-GPU cluster. Bottom: 256-GPU cluster.}
+\label{fig:wait-percentile}
+\end{figure}
+
+\Needspace*{5\baselineskip}
+\subsection{Scheduling with and without GPU Constraints}
+\label{sec:gpuablation}
+
+We compare two placement settings to examine how GPU constraints affect scheduling. Both settings
+enforce CPU capacity. The second also checks GPU capacity, so a job can start only when a node has
+enough free CPU and GPU resources.
+
+Both settings use the same 16{,}437 test jobs, stored runtime predictions, node profiles from
+Table~\ref{tab:nodeprofiles} and tenfold arrival acceleration. The queue rules are unchanged, and
+each job is placed on a single node. No jobs are excluded, because every job fits on at least one
+empty node in both settings. GPU capacity checks use the integer \texttt{gpu\_demand} values
+defined in Chapter~\ref{chp:dataset}. Fractional requests truncated to zero therefore remain zero.
+
+Adding the GPU constraint limits placement for the 8{,}446 jobs requesting at least one GPU. Mean
+JCT increases for every policy, by about 1.4 to 2.8 times. We therefore measure each policy's
+improvement against FIFO under the same placement setting.
+
+Tables~\ref{tab:gpuabl32} and~\ref{tab:gpuabl256} report all 21 policies in the two clusters under
+both settings. With GPU constraints enabled, categorical LSTM, XGBoost and CNN achieve the three
+lowest mean JCT values among prediction-based policies in both clusters.
+
+\begin{table}[htbp]
+\centering
+\caption[Scheduling with and without GPU constraints, Small Cluster (32-GPU)]{Scheduling results with and without GPU constraints in the Small Cluster (32-GPU). Each improvement is measured against FIFO under the same placement setting.}
+\label{tab:gpuabl32}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\hline
+ & \multicolumn{2}{c}{\textbf{Mean JCT (s)}} & \multicolumn{2}{c}{\textbf{Improvement (\%)}} & \multicolumn{2}{c}{\textbf{P95 wait (s)}} \\
+\textbf{Policy} & \textbf{GPU off} & \textbf{GPU on} & \textbf{GPU off} & \textbf{GPU on} & \textbf{GPU off} & \textbf{GPU on} \\
+\hline
+FIFO & 499{,}951 & 1{,}019{,}132 & --- & --- & 1{,}096{,}094 & 2{,}273{,}672 \\
+SJF-Oracle & 92{,}064 & 199{,}762 & 81.59 & 80.40 & 489{,}044 & 1{,}036{,}092 \\
+SJF-XGBoost (Categorical) & 218{,}751 & 409{,}532 & 56.25 & 59.82 & 681{,}254 & 1{,}142{,}553 \\
+SJF-LSTM (Categorical) & 223{,}928 & 359{,}513 & 55.21 & 64.72 & 678{,}449 & 1{,}325{,}792 \\
+SJF-Random Forest (Categorical) & 224{,}817 & 489{,}572 & 55.03 & 51.96 & 754{,}865 & 1{,}455{,}465 \\
+SJF-LightGBM (Categorical) & 231{,}601 & 479{,}368 & 53.68 & 52.96 & 688{,}783 & 1{,}263{,}716 \\
+SJF-CNN-LSTM (Categorical) & 232{,}736 & 450{,}540 & 53.45 & 55.79 & 716{,}525 & 1{,}891{,}152 \\
+SJF-CNN (Categorical) & 253{,}477 & 439{,}676 & 49.30 & 56.86 & 679{,}678 & 1{,}317{,}973 \\
+SJF-LightGBM (Numeric) & 277{,}716 & 493{,}773 & 44.45 & 51.55 & 763{,}335 & 1{,}363{,}168 \\
+SJF-CNN-LSTM (Numeric) & 292{,}958 & 665{,}893 & 41.40 & 34.66 & 767{,}102 & 1{,}515{,}596 \\
+SJF-CNN-LSTM (Categorical Sequence) & 298{,}595 & 651{,}111 & 40.28 & 36.11 & 787{,}676 & 1{,}933{,}781 \\
+SJF-XGBoost (Numeric) & 322{,}502 & 546{,}086 & 35.49 & 46.42 & 773{,}705 & 1{,}338{,}150 \\
+SJF-LSTM (Numeric) & 327{,}601 & 798{,}992 & 34.47 & 21.60 & 793{,}386 & 1{,}814{,}629 \\
+SJF-CNN (Numeric) & 337{,}524 & 537{,}670 & 32.49 & 47.24 & 812{,}281 & 1{,}560{,}068 \\
+SRF (Heuristic) & 388{,}463 & 574{,}062 & 22.30 & 43.67 & 839{,}658 & 1{,}485{,}053 \\
+SJF-CNN (Categorical Sequence) & 392{,}065 & 1{,}089{,}358 & 21.58 & $-$6.89 & 884{,}050 & 2{,}239{,}140 \\
+SJF-CNN-LSTM (Numeric Sequence) & 400{,}567 & 832{,}342 & 19.88 & 18.33 & 841{,}176 & 1{,}749{,}488 \\
+SJF-LSTM (Categorical Sequence) & 410{,}613 & 905{,}568 & 17.87 & 11.14 & 872{,}060 & 2{,}021{,}246 \\
+SJF-Random Forest (Numeric) & 463{,}980 & 824{,}177 & 7.20 & 19.13 & 802{,}139 & 1{,}434{,}611 \\
+SJF-CNN (Numeric Sequence) & 507{,}011 & 1{,}089{,}204 & $-$1.41 & $-$6.88 & 1{,}001{,}781 & 2{,}115{,}951 \\
+SJF-LSTM (Numeric Sequence) & 727{,}505 & 1{,}697{,}791 & $-$45.52 & $-$66.59 & 1{,}126{,}120 & 2{,}349{,}647 \\
+\hline\end{tabular}%
+}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption[Scheduling with and without GPU constraints, Large Cluster (256-GPU)]{Scheduling results with and without GPU constraints in the Large Cluster (256-GPU). Each improvement is measured against FIFO under the same placement setting.}
+\label{tab:gpuabl256}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\hline
+ & \multicolumn{2}{c}{\textbf{Mean JCT (s)}} & \multicolumn{2}{c}{\textbf{Improvement (\%)}} & \multicolumn{2}{c}{\textbf{P95 wait (s)}} \\
+\textbf{Policy} & \textbf{GPU off} & \textbf{GPU on} & \textbf{GPU off} & \textbf{GPU on} & \textbf{GPU off} & \textbf{GPU on} \\
+\hline
+FIFO & 50{,}386 & 102{,}650 & --- & --- & 123{,}407 & 255{,}027 \\
+SJF-Oracle & 14{,}507 & 25{,}858 & 71.21 & 74.81 & 44{,}555 & 113{,}597 \\
+SJF-LSTM (Categorical) & 21{,}538 & 35{,}687 & 57.25 & 65.23 & 62{,}515 & 141{,}085 \\
+SJF-CNN-LSTM (Categorical) & 22{,}432 & 43{,}763 & 55.48 & 57.37 & 67{,}235 & 169{,}593 \\
+SJF-Random Forest (Categorical) & 23{,}134 & 47{,}515 & 54.09 & 53.71 & 70{,}576 & 133{,}913 \\
+SJF-XGBoost (Categorical) & 23{,}220 & 41{,}343 & 53.92 & 59.72 & 63{,}809 & 113{,}822 \\
+SJF-LightGBM (Categorical) & 23{,}724 & 47{,}827 & 52.92 & 53.41 & 66{,}120 & 125{,}091 \\
+SJF-CNN (Categorical) & 23{,}883 & 42{,}162 & 52.60 & 58.93 & 64{,}549 & 144{,}377 \\
+SJF-LightGBM (Numeric) & 26{,}177 & 44{,}953 & 48.05 & 56.21 & 76{,}379 & 159{,}424 \\
+SJF-CNN-LSTM (Numeric) & 26{,}437 & 58{,}927 & 47.53 & 42.59 & 77{,}246 & 148{,}041 \\
+SJF-LSTM (Numeric) & 27{,}287 & 64{,}572 & 45.85 & 37.10 & 76{,}265 & 201{,}073 \\
+SJF-CNN-LSTM (Categorical Sequence) & 30{,}465 & 62{,}509 & 39.54 & 39.11 & 112{,}012 & 208{,}268 \\
+SJF-CNN (Numeric) & 30{,}499 & 49{,}184 & 39.47 & 52.09 & 76{,}843 & 182{,}714 \\
+SJF-XGBoost (Numeric) & 30{,}542 & 50{,}819 & 39.38 & 50.49 & 76{,}043 & 137{,}223 \\
+SJF-CNN-LSTM (Numeric Sequence) & 34{,}978 & 75{,}301 & 30.58 & 26.64 & 77{,}226 & 171{,}290 \\
+SRF (Heuristic) & 35{,}454 & 48{,}863 & 29.64 & 52.40 & 76{,}548 & 138{,}274 \\
+SJF-LSTM (Categorical Sequence) & 36{,}219 & 91{,}352 & 28.12 & 11.01 & 86{,}986 & 229{,}331 \\
+SJF-Random Forest (Numeric) & 44{,}263 & 81{,}921 & 12.15 & 20.19 & 70{,}931 & 142{,}803 \\
+SJF-CNN (Categorical Sequence) & 45{,}425 & 100{,}005 & 9.85 & 2.58 & 115{,}913 & 248{,}354 \\
+SJF-CNN (Numeric Sequence) & 52{,}456 & 107{,}107 & $-$4.11 & $-$4.34 & 120{,}566 & 230{,}569 \\
+SJF-LSTM (Numeric Sequence) & 73{,}267 & 169{,}925 & $-$45.41 & $-$65.54 & 116{,}380 & 245{,}278 \\
+\hline\end{tabular}%
+}
+\end{table}
+
+All six static categorical policies still outperform FIFO and SRF in mean JCT. However, their P95
+waiting times are not always lower than SRF's. In the large cluster, categorical LSTM, CNN and
+CNN-LSTM have higher P95 waiting times than SRF. In the small cluster, categorical CNN-LSTM also
+has a higher P95.
+
+SRF becomes more competitive when GPU capacity is enforced. Its JCT improvement over FIFO rises by
+21.4 percentage points in the small cluster and 22.8 percentage points in the large cluster. SRF
+gives priority to jobs with smaller GPU requests, which can help when GPU capacity also limits
+placement. The gap between SRF and the best prediction-based policy therefore narrows.
+
+The leading predictor also changes. Categorical XGBoost leads in the small cluster under CPU-only
+placement, while categorical LSTM leads both clusters when GPU constraints are enabled. LSTM has a
+higher test MAE than LightGBM in Table~\ref{tab:predresults}, so lower prediction error still does
+not guarantee better scheduling. The placement rule also affects which predictor performs best.
+
+The GPU-constrained experiments use one run per policy in each cluster, without significance
+testing, unlike the results of Section~\ref{sec:schedresults}, which are tested in
+Table~\ref{tab:wilcoxon}. They provide a robustness check on the placement rule.
+
+\Needspace*{5\baselineskip}
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why Tree-based Models Outperform DL}
+
+Tree-based models predicted more accurately than the DL architectures on this dataset, consistent with the broader pattern reported for tabular data by Shwartz-Ziv and Armon~\cite{shwartzziv2022tabular} in their article on tabular ML, and independently corroborated by Grinsztajn et al.~\cite{grinsztajn2022tree}. Cluster traces from GPUs are typical tabular data. Each job is described with only eleven engineered features that have been designed to contain semantic meaning, such as GPU count, CPU count, and submission time. Tree-based models can take advantage of interactions between these hand-crafted features, while DL models must learn equivalent representations from scratch with less data.
+
+The sequential context used for DL models did not provide an advantage, which suggests that there was enough structure and temporality captured by the engineered temporal features included in the feature set of the tree-based model. This finding is consistent with the observation that the DL models process jobs in a window of context that has no structural depth. The feature vectors of different jobs in a window are for the most part independent of one another.
+
+\subsection{The Value of the Sweep-Line Feature}
+
+The fact that the concurrent job count was ranked highly in the Random Forest and LightGBM importance rankings gives us empirical evidence to explain why we included current cluster usage into our features. Resource Central combines static VM and subscriber information with features derived from historical VM behavior~\cite{cortez2017resource}. The sweep-line feature used here instead describes the recorded workload around each submission, counting the jobs whose nominal window contains that moment. XGBoost instead concentrated its importance on resource-request features. This pattern suggests that the concurrent job count is a valid indicator rather than an artifact of the data or the specific model being tested. The simulator reports JCT and waiting time but not hardware utilization, so future studies should measure time-weighted utilization directly.
+
+\subsection{Evaluating Rank Correlation for Scheduling}
+\label{sec:rankcorr}
+
+The results support the decision-focused framing: scheduling gain follows ranking quality more closely than point accuracy. Typical loss functions such as MAE or R\textsuperscript{2} do not capture how well a model predicts orderings. Rank correlation measures such as Spearman's $\rho$ quantify how well a model preserves the ordering between jobs. Spearman's $\rho$ can be computed from the test set alone, without a DES run for each model. The next two figures test whether it predicts the DES outcome.
+
+Figures~\ref{fig:rank-correlation} and~\ref{fig:rank-correlation-256} plot each predictor's test-set MAE and Spearman rank correlation against the JCT improvement of its policy. Table~\ref{tab:model-key} lists the model numbers used in both figures. Across the 18 predictors, the Pearson correlation between a predictor's Spearman rho and the JCT improvement of its policy is 0.74 at 32 GPUs and 0.65 at 256 GPUs. The same correlation for test-set MAE is $-0.31$ and $-0.23$. In these experiments, ranking quality therefore shows the stronger absolute correlation with scheduling gain.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{figures/nb05-fig06-rank-correlation-32gpu.png}
+\caption[Predictor quality vs. scheduling gain, 32-GPU cluster]{Test-set MAE and Spearman rank correlation of each predictor against the JCT improvement of its policy in the 32-GPU cluster. Numbers follow the model key in Table~\ref{tab:model-key}.}
+\label{fig:rank-correlation}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth,height=0.5\textheight,keepaspectratio]{figures/nb05-fig06-rank-correlation-256gpu.png}
+\caption[Predictor quality vs. scheduling gain, 256-GPU cluster]{Test-set MAE and Spearman rank correlation of each predictor against the JCT improvement of its policy in the 256-GPU cluster. Numbers follow the model key in Table~\ref{tab:model-key}.}
+\label{fig:rank-correlation-256}
+% keeps Table 6.7 above the 6.4.4 heading by filling the page
+\vspace{16pt}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\small
+\caption[Model key for the rank-correlation figures]{Model key for Figures~\ref{fig:rank-correlation} and~\ref{fig:rank-correlation-256}. The colours in those figures mark the family: tree-based (1 to 6), static deep learning (7 to 12), sequence deep learning (13 to 18).}
+\label{tab:model-key}
+\begin{tabular}{rlrl}
+\hline
+\textbf{Number} & \textbf{Model} & \textbf{Number} & \textbf{Model} \\
+\hline
+1 & Random Forest (Numeric) & 10 & CNN (Categorical) \\
+2 & XGBoost (Numeric) & 11 & LSTM (Categorical) \\
+3 & LightGBM (Numeric) & 12 & CNN-LSTM (Categorical) \\
+4 & Random Forest (Categorical) & 13 & CNN (Numeric Sequence) \\
+5 & XGBoost (Categorical) & 14 & LSTM (Numeric Sequence) \\
+6 & LightGBM (Categorical) & 15 & CNN-LSTM (Numeric Sequence) \\
+7 & CNN (Numeric) & 16 & CNN (Categorical Sequence) \\
+8 & LSTM (Numeric) & 17 & LSTM (Categorical Sequence) \\
+9 & CNN-LSTM (Numeric) & 18 & CNN-LSTM (Categorical Sequence) \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Research Question Responses}
+
+We return to the research questions asked in Chapter~\ref{chp:intro}:
+
+\textbf{\textit{RQ1.}} Can the job-scheduling problem in GPU clusters be solved using ML and DL algorithms? All six static categorical models improved mean job waiting time over the FIFO and SRF baselines in both clusters when used in the SJF-Pred scheduler. The SJF-LSTM (Categorical) model produced a 57.25\% JCT improvement in the 256-GPU cluster. The improvements over FIFO were all statistically significant ($p < 0.001$). No test was run against SRF.
+
+\textbf{\textit{RQ2.}} Isolated regression accuracy results indicate that tree-based ensemble models with categorical features, and specifically LightGBM with native categorical handling, predict the heavy-tailed runtimes of jobs in the Alibaba GPU cluster trace slightly better than DL architectures. The best DL models reached an MAE of 6{,}454\,s and an R\textsuperscript{2} of 0.11, while the best tree-based model reached 6{,}352\,s and 0.20. No model predicts exact runtimes well, and the gap between the two families is small.
+
+\textbf{\textit{RQ3.}} Resource-aware heuristics, that is, SRF, do not consider job duration. They performed almost 28 percentage points worse than ML-assisted scheduling in terms of JCT improvement (29.64\% vs.\ 57.25\% in the 256-GPU cluster). The difference in JCT improvements indicates that knowledge about the duration of a job adds considerably more value than simply knowing how many resources a job requires.
+
+\textbf{\textit{RQ4.}} A clear separation exists between point prediction accuracy and actual scheduling performance, depending greatly on the size of the underlying physical cluster. Although the tree-based model (XGBoost) has higher R\textsuperscript{2} scores than the categorical DL model (LSTM), the latter outperformed the other prediction-based policies in terms of the actual scheduling objective for very large-scale clusters. Although the LSTM did not predict the exact runtime of outlier jobs, it ranked short jobs ahead of long ones well enough to schedule effectively. With the one-hot categorical inputs, the LSTM and CNN-LSTM architectures provided the highest scheduling performance for the large cluster.

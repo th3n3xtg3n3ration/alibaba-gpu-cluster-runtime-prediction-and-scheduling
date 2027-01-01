@@ -1,0 +1,23 @@
+{
+  "metrics": {
+    "mae": 6923.035606685517,
+    "rmse": 15626.871047419585,
+    "r2": -0.008031214248577667,
+    "mape": 27.639108451171005,
+    "mdae": 4378.9921875,
+    "train_time": 26.49106478691101
+  },
+  "best_params": {
+    "hidden_size": 138,
+    "num_layers": 2,
+    "learning_rate": 0.0075,
+    "batch_size": 246
+  },
+  "feature_mode": "numeric_plus_sequential",
+  "train_size": 65738,
+  "test_size": 16437,
+  "experiment": "exp_e",
+  "model": "lstm",
+  "timestamp": "2026-09-13T11:57:27.414257+00:00",
+  "status": "complete"
+}

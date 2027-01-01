@@ -1,0 +1,12 @@
+\begin{turkishabstract}\label{chp:turkishabstract}
+\vspace{-1.5em}
+
+GPU kümelerinde çizelgeleyiciler, işlerin ne kadar süreceğini bilmeden hangi işlerin çalıştırılacağına karar verir. Çalışma süresi tahminleri bekleme sürelerini azaltabilir. Önce tahmin sonra eniyileme yaklaşımında, tahmin hatasını en aza indiren bir model eğitilir ve çıktıları çizelgelemede kullanılır. Bu tez, daha düşük tahmin hatasının daha iyi çizelgeleme sağlayıp sağlamadığını incelemektedir.
+
+Alibaba Yapay Zeka Platformu (PAI) izini kullanarak çalışma süresi tahminini çizelgeleme benzetimiyle birleştirdik. Sweep-line algoritmasıyla örtüşen nominal iş pencerelerinden iş yükünü temsil eden özellikler oluşturduk. Üç ağaç tabanlı ve üç derin öğrenme model ailesini 18 yapılandırmada karşılaştırdık. Her tahminci, ayrık olay benzetiminde en kısa iş önce politikasını beslemektedir. Deneyleri, iş gelişlerini on kat hızlandırarak nominal 32 ve 256 GPU'luk kümelerde yürüttük. Yerleştirmede iki koşulu sınadık. İlkinde yalnızca CPU kapasitesini, ikincisinde CPU ve GPU kapasitelerini birlikte denetledik. GPU taleplerinin kesirli kısmını atarak tam sayı değerlerini kullandık.
+
+LightGBM, en düşük ortalama mutlak hatayı (MAE) vermiştir. Ancak en iyi çizelgeleme sonuçlarını başka modeller sağlamıştır. Yalnızca CPU kısıtı uygulandığında kategorik XGBoost, küçük kümede ortalama iş tamamlanma süresini (JCT) FIFO'ya göre yüzde 56,25 azaltarak tahmine dayalı politikalar arasında birinci olmuştur. LightGBM'den daha yüksek test MAE'sine rağmen kategorik LSTM, büyük kümede yüzde 57,25 azalmayla birinci olmuştur. Bu deneylerde çizelgeleme kazancı, MAE'den çok Spearman korelasyonuyla ölçülen sıralama kalitesiyle ilişkili bulunmuştur. GPU kısıtı da uygulandığında tüm statik kategorik modeller ortalama JCT bakımından FIFO'yu geçmiş, kategorik LSTM her iki kümede de tahmine dayalı politikalar arasında birinci olmuştur.
+
+Sonuçlar, çizelgelemede kullanılacak bir tahminciyi seçmek için tahmin hatasının tek başına yeterli olmadığını göstermektedir. Tahminlerin işleri ne kadar iyi sıraladığı da önemlidir.
+
+\end{turkishabstract}
