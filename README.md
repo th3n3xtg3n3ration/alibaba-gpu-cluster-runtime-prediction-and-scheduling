@@ -4,7 +4,7 @@
 
 # Runtime Prediction and Scheduling in Large-Scale GPU Clusters
 
-**A lower prediction error does not guarantee better scheduling.**
+**A lower prediction error does not always lead to better scheduling.**
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.11](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
