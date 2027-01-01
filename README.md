@@ -21,6 +21,8 @@ This repository holds the code, trained models, results and LaTeX source of the 
 
 > **Multi-Paradigm Runtime Prediction and Heterogeneous Scheduling Optimization in Large-Scale GPU Clusters**
 > Hasan Uğur Çelebi, Department of Data Science, Yeditepe University, 2026
+> Submitted to the Graduate School in September 2026
+> YÖK National Thesis Center, Thesis No. 1043622
 > ORCID [0000-0002-7184-1160](https://orcid.org/0000-0002-7184-1160)
 
 ## Overview
@@ -137,7 +139,9 @@ If you use this code or its results, please cite the thesis. GitHub also offers 
   title   = {Multi-Paradigm Runtime Prediction and Heterogeneous Scheduling Optimization in Large-Scale {GPU} Clusters},
   school  = {Yeditepe University},
   address = {Istanbul, T{\"u}rkiye},
-  year    = {2026}
+  year    = {2026},
+  month   = sep,
+  note    = {Y{\"O}K National Thesis Center, Thesis No. 1043622}
 }
 ```
 
