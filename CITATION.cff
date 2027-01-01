@@ -6,6 +6,7 @@ abstract: "Code, trained models and results of an MSc thesis on GPU job runtime 
 authors:
   - family-names: "Çelebi"
     given-names: "Hasan Uğur"
+    orcid: "https://orcid.org/0000-0002-7184-1160"
     affiliation: "Yeditepe University"
 license: MIT
 repository-code: "https://github.com/th3n3xtg3n3ration/alibaba-gpu-cluster-runtime-prediction-and-scheduling"
@@ -21,6 +22,7 @@ preferred-citation:
   authors:
     - family-names: "Çelebi"
       given-names: "Hasan Uğur"
+      orcid: "https://orcid.org/0000-0002-7184-1160"
       affiliation: "Yeditepe University"
   institution:
     name: "Yeditepe University"
