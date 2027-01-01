@@ -4,7 +4,7 @@
 
 # Runtime Prediction and Scheduling in Large-Scale GPU Clusters
 
-**Does a lower prediction error lead to better scheduling?**
+**A lower prediction error does not guarantee better scheduling.**
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch 2.11](https://img.shields.io/badge/PyTorch-2.11-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
@@ -13,7 +13,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![Cite this work](https://img.shields.io/badge/Cite-CITATION.cff-blue)](CITATION.cff)
 
-[Results](#results) · [Quick start](#quick-start) · [Notebooks](#notebooks) · [Reproducing the thesis](docs/REPRODUCING.md) · [Citation](#citation)
+[Main finding](#main-finding) · [Results](#results) · [Quick start](#quick-start) · [Notebooks](#notebooks) · [Reproducing the thesis](docs/REPRODUCING.md) · [Citation](#citation)
 
 </div>
 
@@ -24,52 +24,53 @@ This repository holds the code, trained models, results and LaTeX source of the 
 
 ## Overview
 
-GPU cluster schedulers decide which jobs to run without knowing how long they will take. A common approach trains a model to minimize prediction error and then schedules with its output. This thesis tests whether the predictor with the lowest error is also the best one for scheduling.
+GPU clusters are shared by many users, and jobs wait in a queue. Running the shortest job first reduces waiting, but the scheduler does not know how long a job will take. A model can predict it.
+
+This thesis trains 18 runtime predictors on the Alibaba PAI trace, uses each one to schedule the same jobs in a simulated cluster, and asks which predictors schedule well.
 
 ```mermaid
 flowchart LR
-    A[Alibaba PAI trace<br/>100,000-job sample] --> B[Features<br/>sweep-line cluster load]
-    B --> C[18 runtime predictors<br/>3 tree and 3 deep learning families]
-    C --> D[Shortest-job-first<br/>discrete-event simulation]
-    D --> E[Job completion time<br/>against FIFO, SRF and the oracle]
+    A[Alibaba PAI trace] --> B[18 runtime predictors]
+    B --> C[Shortest-job-first<br/>simulation]
+    C --> D[Job completion time]
 ```
 
-**Main finding.** LightGBM has the lowest mean absolute error (MAE), but it is not the best predictor for scheduling. XGBoost gives the largest reduction in mean job completion time (JCT) on the 32-GPU cluster and LSTM on the 256-GPU cluster. In these experiments the gain follows the Spearman rank correlation of the predictions more closely than their MAE.
+## Main finding
 
-## Results
+**The predictor with the lowest error was not the best one for scheduling. Putting the jobs in the right order mattered more.**
 
-### Runtime prediction
-
-Models are trained on the first 80% of the trace in time order and tested on the last 20% (16,437 jobs).
-
-| Model | Features | MAE (s) | RMSE (s) | R² |
-|:--|:--|--:|--:|--:|
-| **LightGBM, native categorical** | numeric + categorical | **6,352** | **13,958** | **0.20** |
-| CNN | numeric | 6,454 | 15,715 | −0.02 |
-| CNN-LSTM | numeric + categorical | 6,618 | 14,702 | 0.11 |
-| XGBoost | numeric + categorical | 6,909 | 14,443 | 0.14 |
-| Random Forest | numeric + categorical | 7,087 | 15,168 | 0.05 |
-
-No model predicts exact runtimes well. The best R² is 0.20. All configurations are in Table 6.1 and Appendix A of the thesis.
-
-### Scheduling
-
-Reduction in mean JCT relative to FIFO, with CPU capacity enforced at placement (Table 6.2).
-
-| Policy | 32 GPUs | 256 GPUs |
+| Example, 32 GPUs | Prediction error (MAE) | Reduction in completion time |
 |:--|--:|--:|
-| Shortest job first, true runtimes (oracle) | 81.59% | 71.21% |
-| Shortest job first, XGBoost | **56.25%** | 53.92% |
-| Shortest job first, LSTM | 55.21% | **57.25%** |
-| Shortest job first, Random Forest | 55.03% | 54.09% |
-| Shortest job first, LightGBM | 53.68% | 52.92% |
-| Smallest resource first (SRF) | 22.30% | 29.64% |
+| CNN, numeric features | 6,454 s (lower) | 32.49% |
+| XGBoost, numeric and categorical features | 6,909 s (higher) | **56.25%** |
 
-The predictors in this table use numeric and categorical features.
+The same pattern appears across all 18 predictors. The table shows how strongly each measure is related to the scheduling gain (Pearson correlation, where 0 means no linear relation).
+
+| Measure | 32 GPUs | 256 GPUs |
+|:--|--:|--:|
+| Order of the jobs (Spearman rank correlation) | **0.74** | **0.65** |
+| Prediction error (MAE) | −0.31 | −0.23 |
+
+A lower error still helps a little, but it is a weak guide. This does not mean that a higher error is better.
 
 <p align="center">
   <img src="results/figures/thesis_export/png/nb05-fig06-rank-correlation-256gpu.png" width="720" alt="Scheduling gain of each predictor against its error and its rank correlation, 256-GPU cluster">
 </p>
+
+## Results
+
+Models are trained on the first 80% of the trace and tested on the last 20% (16,437 jobs). The table shows the main models with numeric and categorical features. The last two columns give the reduction in mean job completion time compared with first in, first out (FIFO).
+
+| Scheduling by | MAE (s) | 32 GPUs | 256 GPUs |
+|:--|--:|--:|--:|
+| True runtimes (upper reference) | 0 | 81.59% | 71.21% |
+| XGBoost | 6,909 | **56.25%** | 53.92% |
+| LSTM | 7,182 | 55.21% | **57.25%** |
+| Random Forest | 7,087 | 55.03% | 54.09% |
+| LightGBM | **6,352** | 53.68% | 52.92% |
+| Smallest resource request, no prediction | – | 22.30% | 29.64% |
+
+No model predicts exact runtimes well, and the best R² is 0.20. All results are in Chapter 6 and Appendix A of the thesis.
 
 ## Quick start
 
